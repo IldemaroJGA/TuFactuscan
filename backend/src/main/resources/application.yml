@@ -27,6 +27,12 @@ spring:
     # Pon "true" si quieres ver en consola las consultas SQL que lanza Hibernate
     show-sql: false
 
+  # Paginación de los listados: nadie puede pedir más de 100 elementos de golpe
+  data:
+    web:
+      pageable:
+        max-page-size: 100
+
 server:
   port: ${PORT:8080}
 

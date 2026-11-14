@@ -12,12 +12,13 @@ src/main/java/com/tufactuscan/
 ├── comun/
 │   ├── config/                   Cifrado de contraseñas (BCrypt)
 │   ├── seguridad/                Spring Security, JWT, usuario actual, respuestas 401/403
-│   └── error/                    Formato común de errores y manejador global
+│   ├── error/                    Formato común de errores y manejador global
+│   └── dto/                      Respuesta paginada común
 ├── auth/                         Login (POST /api/auth/login) y GET /api/auth/me
 ├── empresa/                      Empresa + repositorio
 ├── usuario/                      Usuario, Rol, repositorio, servicio y GET /api/usuarios (ADMIN)
-├── proveedor/                    Proveedor + repositorio
-├── documento/                    Documento, líneas, imágenes, tipos, estados + repositorio
+├── proveedor/                    Proveedor, repositorio, servicio y controlador (CRUD + búsqueda por NIF)
+├── documento/                    Documentos: filtros, permisos, estado, vinculación de albaranes
 ├── inicio/                       Usuarios de prueba creados al arrancar
 └── estado/                       GET /api/estado (diagnóstico)
 ```
@@ -45,8 +46,8 @@ Se crean solos al arrancar. Son solo para desarrollo.
 | Bloque | Contenido | Estado |
 | --- | --- | --- |
 | 1 | Esqueleto, conexión a MySQL, entidades JPA, repositorios | Validado |
-| 2 | Seguridad: login, JWT, roles, aislamiento por empresa | En validación |
-| 3 | Endpoints de proveedores, documentos y vinculación | Pendiente |
+| 2 | Seguridad: login, JWT, roles, aislamiento por empresa | Validado |
+| 3 | Endpoints de proveedores, documentos y vinculación | En validación |
 | 4 | Subida de imágenes y PDF, sincronización, Swagger, Docker | Pendiente |
 
 ## Probar la seguridad (bloque 2)
@@ -58,6 +59,14 @@ powershell -ExecutionPolicy Bypass -File pruebas\prueba-seguridad.ps1
 ```
 
 Deben salir 11 comprobaciones en verde.
+
+## Probar los endpoints (bloque 3)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File pruebas\prueba-bloque3.ps1
+```
+
+Deben salir 38 comprobaciones en verde. Se puede repetir: lo que crea lo borra o lo desactiva al terminar.
 
 ## Variables de entorno
 

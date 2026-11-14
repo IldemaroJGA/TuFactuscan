@@ -1,0 +1,31 @@
+# Pruebas de TuFactuScan
+
+Esta carpeta recoge las pruebas de funcionamiento de TuFactuScan, ordenadas por fases. Sirve como evidencia para la memoria del proyecto (objetivo técnico 5).
+
+## Contenido
+
+| Archivo | Qué contiene |
+| --- | --- |
+| `registro-pruebas.md` | Todas las pruebas: qué se prueba, el resultado esperado, el obtenido y la fecha |
+| `capturas/` | Capturas de pantalla de cada ejecución (consola, navegador, scripts) |
+
+## Cómo se prueba cada parte
+
+| Parte | Herramienta | Script o comando |
+| --- | --- | --- |
+| Base de datos | Consola de MySQL dentro de Docker | `database/03_consultas_validacion.sql` |
+| Backend: arranque | Navegador | `http://localhost:8080/api/estado` |
+| Backend: seguridad | PowerShell | `backend/pruebas/prueba-seguridad.ps1` |
+| Backend: endpoints | PowerShell | `backend/pruebas/prueba-bloque3.ps1` |
+
+## Cómo añadir una prueba nueva
+
+1. Ejecuta la prueba y haz una captura (`Win + Shift + S`).
+2. Guarda la captura en `capturas/` con el formato `F<fase>-<bloque>-<descripción>.png`. Por ejemplo, `F2-B3-prueba-endpoints.png`.
+3. Añade una fila en la tabla correspondiente de `registro-pruebas.md` con el resultado obtenido, la fecha y el nombre de la captura.
+
+## Leyenda de estados
+
+- **Superada:** el resultado obtenido coincide con el esperado.
+- **Fallida:** no coincide. Se anota la incidencia y su corrección en la sección «Incidencias».
+- **Pendiente:** todavía no se ha ejecutado.

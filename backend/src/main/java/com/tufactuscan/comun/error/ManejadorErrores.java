@@ -7,7 +7,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.validation.BindException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -42,6 +44,13 @@ public class ManejadorErrores {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> jsonIncorrecto(HttpMessageNotReadableException ex) {
         return responder(HttpStatus.BAD_REQUEST, "PETICION_INCORRECTA", "El formato de los datos no es válido");
+    }
+
+    /** 400: un parámetro de la URL no se puede convertir (p. ej. tipo=XYZ o fecha mal escrita). */
+    @ExceptionHandler({BindException.class, MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ApiError> parametroIncorrecto(Exception ex) {
+        return responder(HttpStatus.BAD_REQUEST, "PARAMETRO_INCORRECTO",
+                "Algún parámetro de la petición no es válido");
     }
 
     /** 401: login fallido. */
@@ -84,6 +93,12 @@ public class ManejadorErrores {
     /** 500: cualquier error no previsto. Se registra en el log, pero al cliente solo se le da un mensaje genérico. */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> inesperado(Exception ex) {
+        // Ordenar por un campo que no existe (?sort=loquesea) lanza PropertyReferenceException.
+        // Se reconoce por el nombre porque Spring Data 4 la cambió de paquete entre versiones.
+        if ("PropertyReferenceException".equals(ex.getClass().getSimpleName())) {
+            return responder(HttpStatus.BAD_REQUEST, "ORDEN_INCORRECTO",
+                    "No se puede ordenar por ese campo");
+        }
         log.error("Error no controlado", ex);
         return responder(HttpStatus.INTERNAL_SERVER_ERROR, "ERROR_INTERNO",
                 "Se ha producido un error. Inténtalo de nuevo más tarde");

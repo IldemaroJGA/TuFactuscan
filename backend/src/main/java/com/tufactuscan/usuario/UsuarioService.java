@@ -1,26 +1,39 @@
 package com.tufactuscan.usuario;
 
+import com.tufactuscan.comun.error.ConflictoException;
+import com.tufactuscan.comun.error.NoEncontradoException;
 import com.tufactuscan.comun.seguridad.UsuarioActual;
+import com.tufactuscan.empresa.EmpresaRepository;
+import com.tufactuscan.usuario.dto.CambioPasswordRequest;
+import com.tufactuscan.usuario.dto.UsuarioCrearRequest;
+import com.tufactuscan.usuario.dto.UsuarioEditarRequest;
 import com.tufactuscan.usuario.dto.UsuarioResponse;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
- * Lógica de gestión de usuarios.
+ * Lógica de gestión de usuarios de la empresa.
  *
- * <p>Uso: en el bloque 2 solo lista los usuarios de la empresa (sirve para
- * probar los roles). El alta, la edición y la desactivación se añaden en el
- * bloque 3.</p>
+ * <p>Uso: lo llama {@link UsuarioController}. Alta, edición y desactivación
+ * son del ADMIN y siempre dentro de su empresa. Cambiar la contraseña propia
+ * lo puede hacer cualquiera. Para que una empresa nunca se quede sin
+ * administrador, un ADMIN no puede quitarse a sí mismo el rol ni desactivarse.</p>
  */
 @Service
 public class UsuarioService {
 
     private final UsuarioRepository usuarios;
+    private final EmpresaRepository empresas;
+    private final PasswordEncoder passwordEncoder;
 
-    public UsuarioService(UsuarioRepository usuarios) {
+    public UsuarioService(UsuarioRepository usuarios, EmpresaRepository empresas, PasswordEncoder passwordEncoder) {
         this.usuarios = usuarios;
+        this.empresas = empresas;
+        this.passwordEncoder = passwordEncoder;
     }
 
     /** Usuarios de la empresa del usuario autenticado (nunca de otra empresa). */
@@ -30,5 +43,71 @@ public class UsuarioService {
         return usuarios.findByEmpresaIdOrderByNombreAsc(empresaId).stream()
                 .map(UsuarioResponse::desde)
                 .toList();
+    }
+
+    /**
+     * Da de alta un usuario en la empresa del ADMIN.
+     *
+     * @throws ConflictoException si el email ya está registrado
+     */
+    @Transactional
+    public UsuarioResponse crear(UsuarioCrearRequest datos) {
+        Long empresaId = UsuarioActual.obtener().empresaId();
+        String email = datos.email().trim().toLowerCase(Locale.ROOT);
+        if (usuarios.existsByEmail(email)) {
+            throw new ConflictoException("Ya existe un usuario con el email " + email);
+        }
+        Usuario usuario = new Usuario(empresas.getReferenceById(empresaId), datos.nombre().trim(), email,
+                passwordEncoder.encode(datos.password()), datos.rol());
+        return UsuarioResponse.desde(usuarios.save(usuario));
+    }
+
+    /** Edita nombre, rol y estado activo de un usuario de la empresa. */
+    @Transactional
+    public UsuarioResponse actualizar(Long id, UsuarioEditarRequest datos) {
+        UsuarioActual actual = UsuarioActual.obtener();
+        Usuario usuario = buscar(id, actual.empresaId());
+
+        boolean esUnoMismo = usuario.getId().equals(actual.id());
+        if (esUnoMismo && (datos.rol() != Rol.ADMIN || !datos.activo())) {
+            throw new ConflictoException("No puedes quitarte el rol de administrador ni desactivarte a ti mismo");
+        }
+        usuario.setNombre(datos.nombre().trim());
+        usuario.setRol(datos.rol());
+        usuario.setActivo(datos.activo());
+        return UsuarioResponse.desde(usuario);
+    }
+
+    /** Desactiva un usuario (no se borra, para conservar quién escaneó cada documento). */
+    @Transactional
+    public void desactivar(Long id) {
+        UsuarioActual actual = UsuarioActual.obtener();
+        Usuario usuario = buscar(id, actual.empresaId());
+        if (usuario.getId().equals(actual.id())) {
+            throw new ConflictoException("No puedes desactivarte a ti mismo");
+        }
+        usuario.setActivo(false);
+    }
+
+    /**
+     * Cambia la contraseña del propio usuario tras comprobar la actual.
+     *
+     * @throws ConflictoException si la contraseña actual no es correcta
+     */
+    @Transactional
+    public void cambiarMiPassword(CambioPasswordRequest datos) {
+        UsuarioActual actual = UsuarioActual.obtener();
+        Usuario usuario = buscar(actual.id(), actual.empresaId());
+        if (!passwordEncoder.matches(datos.passwordActual(), usuario.getPasswordHash())) {
+            throw new ConflictoException("La contraseña actual no es correcta");
+        }
+        usuario.setPasswordHash(passwordEncoder.encode(datos.passwordNueva()));
+    }
+
+    /** Busca un usuario de la empresa o lanza 404 (también si es de otra empresa). */
+    private Usuario buscar(Long id, Long empresaId) {
+        return usuarios.findById(id)
+                .filter(u -> u.getEmpresa().getId().equals(empresaId))
+                .orElseThrow(() -> new NoEncontradoException("Usuario no encontrado"));
     }
 }
