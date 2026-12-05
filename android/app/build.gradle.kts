@@ -61,6 +61,7 @@ dependencies {
     implementation(libs.retrofit)                               // cliente de la API REST
     implementation(libs.retrofit.converter.gson)                // JSON <-> objetos Kotlin
     implementation(libs.okhttp.logging)                         // ver las peticiones en Logcat
+    implementation(libs.androidx.compose.material.icons.core)   // iconos Material (p. ej. cerrar sesión)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
