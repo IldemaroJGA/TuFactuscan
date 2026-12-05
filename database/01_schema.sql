@@ -12,6 +12,10 @@
 --     fecha de actualización y borrado lógico (eliminado).
 -- =====================================================================
 
+-- El cliente de MySQL que ejecuta este script al iniciar Docker usa latin1 por defecto:
+-- sin esta línea, las tildes y eñes se guardarían mal ("NeumÃ¡ticos" en vez de "Neumáticos").
+SET NAMES utf8mb4;
+
 DROP DATABASE IF EXISTS tufactuscan;
 CREATE DATABASE tufactuscan
   CHARACTER SET utf8mb4

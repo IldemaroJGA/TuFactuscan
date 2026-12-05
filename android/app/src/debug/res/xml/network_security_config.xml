@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Versión de desarrollo (debug): permite HTTP sin cifrar para hablar con el backend
+     local (http://10.0.2.2:8080 desde el emulador o la IP del PC desde una tablet).
+     Esta configuración NO se incluye en la versión release. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

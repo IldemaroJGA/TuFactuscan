@@ -4,6 +4,10 @@
 -- hash BCrypt, así que los crea el backend al arrancar (fase 2).
 -- Por eso los documentos de ejemplo tienen usuario_id = NULL.
 -- =====================================================================
+-- El cliente de MySQL que ejecuta este script al iniciar Docker usa latin1 por defecto:
+-- sin esta línea, las tildes y eñes se guardarían mal ("NeumÃ¡ticos" en vez de "Neumáticos").
+SET NAMES utf8mb4;
+
 USE tufactuscan;
 
 INSERT INTO empresa (id, nombre, nif, email, telefono, direccion) VALUES

@@ -13,7 +13,8 @@
 | Fase 1 | Base de datos MySQL | 6 | 6 | Superada |
 | Fase 2 · Bloque 1 | Arranque del backend y conexión a la base de datos | 3 | 3 | Superada |
 | Fase 2 · Bloque 2 | Seguridad: login, JWT, roles y aislamiento | 11 | 11 | Superada |
-| Fase 2 · Bloque 3 | Endpoints: proveedores, documentos, vinculación y usuarios | 38 | — | Pendiente |
+| **Total** | | **58** | **58** | **Superadas** |
+| Fase 2 · Bloque 3 | Endpoints: proveedores, documentos, vinculación y usuarios | 38 | 38 | Superada |
 
 ## Entorno de pruebas
 
@@ -80,73 +81,75 @@
 
 **Cómo se ejecuta:** `powershell -ExecutionPolicy Bypass -File pruebas\prueba-bloque3.ps1`, desde `backend`.
 
+**Resultado de la ejecución:** 38 OK, 0 FALLOS (14/11/2026). Evidencia: `capturas/F2-B3-prueba-endpoints.png`.
+
 ### Proveedores
 
 | Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
-| B3-01 | Login de los tres usuarios de prueba | Tres tokens | | | Pendiente |
-| B3-02 | Listar los proveedores del taller | 3 proveedores | | | Pendiente |
-| B3-03 | Buscar un proveedor por NIF (A11111111) | Recambios Norte (id 1) | | | Pendiente |
-| B3-04 | Crear un proveedor con un NIF repetido | 409 | | | Pendiente |
-| B3-05 | Crear un proveedor con un NIF mal formado | 400 | | | Pendiente |
-| B3-06 | El empleado crea un proveedor | 201 | | | Pendiente |
-| B3-07 | El empleado borra un proveedor | 403 | | | Pendiente |
-| B3-08 | El admin borra un proveedor | 204 | | | Pendiente |
-| B3-09 | La frutería consulta un proveedor del taller | 404 | | | Pendiente |
+| B3-01 | Login de los tres usuarios de prueba | Tres tokens | Coincide | 14/11/2026 | Superada |
+| B3-02 | Listar los proveedores del taller | 3 proveedores | Coincide | 14/11/2026 | Superada |
+| B3-03 | Buscar un proveedor por NIF (A11111111) | Recambios Norte (id 1) | Coincide | 14/11/2026 | Superada |
+| B3-04 | Crear un proveedor con un NIF repetido | 409 | Coincide | 14/11/2026 | Superada |
+| B3-05 | Crear un proveedor con un NIF mal formado | 400 | Coincide | 14/11/2026 | Superada |
+| B3-06 | El empleado crea un proveedor | 201 | Coincide | 14/11/2026 | Superada |
+| B3-07 | El empleado borra un proveedor | 403 | Coincide | 14/11/2026 | Superada |
+| B3-08 | El admin borra un proveedor | 204 | Coincide | 14/11/2026 | Superada |
+| B3-09 | La frutería consulta un proveedor del taller | 404 | Coincide | 14/11/2026 | Superada |
 
 ### Documentos: listado y filtros
 
 | Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
-| B3-10 | Listar los documentos del taller | 5 documentos | | | Pendiente |
-| B3-11 | Filtrar por `tipo=ALBARAN` | 2 | | | Pendiente |
-| B3-12 | Filtrar por `desde=2026-11-01` | 1 | | | Pendiente |
-| B3-13 | Filtrar por `importeMin=500` | 2 | | | Pendiente |
-| B3-14 | Filtrar con un valor no válido (`tipo=XYZ`) | 400 | | | Pendiente |
-| B3-15 | Detalle de la factura F-2026-0153 | 2 albaranes vinculados | | | Pendiente |
-| B3-16 | La frutería consulta un documento del taller | 404 | | | Pendiente |
+| B3-10 | Listar los documentos del taller | 5 documentos | Coincide | 14/11/2026 | Superada |
+| B3-11 | Filtrar por `tipo=ALBARAN` | 2 | Coincide | 14/11/2026 | Superada |
+| B3-12 | Filtrar por `desde=2026-11-01` | 1 | Coincide | 14/11/2026 | Superada |
+| B3-13 | Filtrar por `importeMin=500` | 2 | Coincide | 14/11/2026 | Superada |
+| B3-14 | Filtrar con un valor no válido (`tipo=XYZ`) | 400 | Coincide | 14/11/2026 | Superada |
+| B3-15 | Detalle de la factura F-2026-0153 | 2 albaranes vinculados | Coincide | 14/11/2026 | Superada |
+| B3-16 | La frutería consulta un documento del taller | 404 | Coincide | 14/11/2026 | Superada |
 
 ### Documentos: crear, editar y permisos
 
 | Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
-| B3-17 | El empleado crea un albarán con una línea | 201 con 1 línea | | | Pendiente |
-| B3-18 | Subir dos veces el mismo uuid | 409 | | | Pendiente |
-| B3-19 | Crear un documento con total negativo | 400 | | | Pendiente |
-| B3-20 | El empleado edita su propio documento | 200 | | | Pendiente |
-| B3-21 | El empleado edita un documento ajeno | 403 | | | Pendiente |
-| B3-22 | El empleado cambia el estado | 403 | | | Pendiente |
-| B3-23 | El admin cambia el estado a REVISADO | 200, estado REVISADO | | | Pendiente |
+| B3-17 | El empleado crea un albarán con una línea | 201 con 1 línea | Coincide | 14/11/2026 | Superada |
+| B3-18 | Subir dos veces el mismo uuid | 409 | Coincide | 14/11/2026 | Superada |
+| B3-19 | Crear un documento con total negativo | 400 | Coincide | 14/11/2026 | Superada |
+| B3-20 | El empleado edita su propio documento | 200 | Coincide | 14/11/2026 | Superada |
+| B3-21 | El empleado edita un documento ajeno | 403 | Coincide | 14/11/2026 | Superada |
+| B3-22 | El empleado cambia el estado | 403 | Coincide | 14/11/2026 | Superada |
+| B3-23 | El admin cambia el estado a REVISADO | 200, estado REVISADO | Coincide | 14/11/2026 | Superada |
 
 ### Vinculación de albaranes
 
 | Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
-| B3-24 | Vincular un tercer albarán a la factura | Suma 655, `cuadra = false` | | | Pendiente |
-| B3-25 | Desvincularlo | `cuadra = true` | | | Pendiente |
-| B3-26 | Vincular un albarán de otro proveedor | 409 | | | Pendiente |
-| B3-27 | Vincular una factura como si fuera un albarán | 409 | | | Pendiente |
-| B3-28 | El empleado vincula un albarán | 403 | | | Pendiente |
+| B3-24 | Vincular un tercer albarán a la factura | Suma 655, `cuadra = false` | Coincide | 14/11/2026 | Superada |
+| B3-25 | Desvincularlo | `cuadra = true` | Coincide | 14/11/2026 | Superada |
+| B3-26 | Vincular un albarán de otro proveedor | 409 | Coincide | 14/11/2026 | Superada |
+| B3-27 | Vincular una factura como si fuera un albarán | 409 | Coincide | 14/11/2026 | Superada |
+| B3-28 | El empleado vincula un albarán | 403 | Coincide | 14/11/2026 | Superada |
 
 ### Borrado lógico
 
 | Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
-| B3-29 | El empleado borra su documento | 204 | | | Pendiente |
-| B3-30 | Consultar el documento borrado | 404 | | | Pendiente |
+| B3-29 | El empleado borra su documento | 204 | Coincide | 14/11/2026 | Superada |
+| B3-30 | Consultar el documento borrado | 404 | Coincide | 14/11/2026 | Superada |
 
 ### Gestión de usuarios
 
 | Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
-| B3-31 | Alta con una contraseña débil | 400 | | | Pendiente |
-| B3-32 | El admin da de alta un empleado | 201 | | | Pendiente |
-| B3-33 | El empleado da de alta un usuario | 403 | | | Pendiente |
-| B3-34 | El nuevo empleado inicia sesión | Devuelve un token | | | Pendiente |
-| B3-35 | Cambiar la contraseña propia | 204 | | | Pendiente |
-| B3-36 | El admin se desactiva a sí mismo | 409 | | | Pendiente |
-| B3-37 | El admin desactiva al nuevo empleado | 204 | | | Pendiente |
-| B3-38 | El usuario desactivado inicia sesión | 401 | | | Pendiente |
+| B3-31 | Alta con una contraseña débil | 400 | Coincide | 14/11/2026 | Superada |
+| B3-32 | El admin da de alta un empleado | 201 | Coincide | 14/11/2026 | Superada |
+| B3-33 | El empleado da de alta un usuario | 403 | Coincide | 14/11/2026 | Superada |
+| B3-34 | El nuevo empleado inicia sesión | Devuelve un token | Coincide | 14/11/2026 | Superada |
+| B3-35 | Cambiar la contraseña propia | 204 | Coincide | 14/11/2026 | Superada |
+| B3-36 | El admin se desactiva a sí mismo | 409 | Coincide | 14/11/2026 | Superada |
+| B3-37 | El admin desactiva al nuevo empleado | 204 | Coincide | 14/11/2026 | Superada |
+| B3-38 | El usuario desactivado inicia sesión | 401 | Coincide | 14/11/2026 | Superada |
 
 ---
 
