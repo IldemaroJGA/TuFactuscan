@@ -1,6 +1,6 @@
 package com.tufactuscan.app.ui.documentos
 
-import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.foundation.background
@@ -11,11 +11,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,11 +22,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,11 +61,18 @@ import kotlinx.coroutines.launch
  *
  * Uso: se muestra cuando hay sesión. Es adaptable, como en los bocetos:
  * - Tablet: la lista a la izquierda y el documento seleccionado a la derecha.
- * - Móvil: solo la lista (el detalle completo llega en el bloque A2).
- * El botón «Escanear» se activará en el bloque A3.
+ * - Móvil: la lista; al tocar un documento, su detalle ocupa toda la pantalla
+ *   (la flecha o el botón «atrás» del sistema vuelven a la lista).
+ * [detalle] dibuja el detalle de un documento; lo aporta MainActivity, que es
+ * quien crea los ViewModels. Su segundo parámetro es la acción de volver
+ * (null en tablet, donde no hace falta). El botón «Escanear» llega en el bloque A3.
  */
 @Composable
-fun DocumentosScreen(viewModel: DocumentosViewModel, sesion: Sesion) {
+fun DocumentosScreen(
+    viewModel: DocumentosViewModel,
+    sesion: Sesion,
+    detalle: @Composable (doc: DocumentoResumenDto, onVolver: (() -> Unit)?, modifier: Modifier) -> Unit
+) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val avisos = remember { SnackbarHostState() }
     val ambito = rememberCoroutineScope()
@@ -83,11 +87,26 @@ fun DocumentosScreen(viewModel: DocumentosViewModel, sesion: Sesion) {
         Column(Modifier.padding(relleno).fillMaxSize()) {
             BarraSuperior(sesion, onEscanear = proximamente, onCerrarSesion = viewModel::cerrarSesion)
             DisenoAdaptable { esTablet ->
+                val seleccionado = estado.seleccionado
                 if (esTablet) {
                     Row(Modifier.fillMaxSize()) {
                         PanelLista(estado, viewModel, Modifier.width(440.dp).fillMaxHeight())
-                        PanelDetalle(estado.seleccionado, Modifier.weight(1f).fillMaxHeight())
+                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        if (seleccionado != null) {
+                            detalle(seleccionado, null, Modifier.weight(1f).fillMaxHeight())
+                        } else {
+                            Box(Modifier.weight(1f).fillMaxHeight()) {
+                                Centrado {
+                                    Text("Selecciona un documento de la lista para ver su detalle",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
                     }
+                } else if (seleccionado != null) {
+                    // El botón «atrás» del sistema cierra el detalle en lugar de salir de la app
+                    BackHandler { viewModel.seleccionar(null) }
+                    detalle(seleccionado, { viewModel.seleccionar(null) }, Modifier.fillMaxSize())
                 } else {
                     PanelLista(estado, viewModel, Modifier.fillMaxSize())
                 }
@@ -224,63 +243,6 @@ private fun FilaDocumento(doc: DocumentoResumenDto, seleccionado: Boolean, onCli
             Text(Formato.euros(doc.total), fontWeight = FontWeight.Bold)
             EtiquetaEstado(doc.estado)
         }
-    }
-}
-
-/** Columna derecha (solo tablet): resumen del documento seleccionado. */
-@Composable
-private fun PanelDetalle(doc: DocumentoResumenDto?, modifier: Modifier) {
-    Box(modifier.padding(20.dp)) {
-        if (doc == null) {
-            Centrado {
-                Text("Selecciona un documento de la lista para ver su detalle",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            return@Box
-        }
-        Card(
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${if (doc.tipo == "FACTURA") "FACTURA" else "ALBARÁN"} · ${doc.numero ?: "Sin número"}",
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(doc.proveedorNombre ?: "Sin proveedor", style = MaterialTheme.typography.titleLarge)
-                    }
-                    EtiquetaEstado(doc.estado)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Dato("Fecha", Formato.fecha(doc.fechaEmision), Modifier.weight(1f))
-                    Dato("Total", Formato.euros(doc.total), Modifier.weight(1f), destacado = true)
-                }
-                when {
-                    doc.tipo == "FACTURA" && doc.numAlbaranes > 0 ->
-                        Text("Agrupa ${doc.numAlbaranes} albarán(es) vinculados", style = MaterialTheme.typography.bodyMedium)
-                    doc.facturaNumero != null ->
-                        Text("Vinculado a la factura ${doc.facturaNumero}", style = MaterialTheme.typography.bodyMedium)
-                }
-                Spacer(Modifier.height(4.dp))
-                Text("La imagen, las líneas y las acciones del documento se añaden en el bloque A2.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-/** Recuadro con una etiqueta pequeña y un valor. */
-@Composable
-private fun Dato(etiqueta: String, valor: String, modifier: Modifier, destacado: Boolean = false) {
-    Column(
-        modifier
-            .background(if (destacado) IndigoSuave else MaterialTheme.colorScheme.background, RoundedCornerShape(10.dp))
-            .padding(12.dp)
-    ) {
-        Text(etiqueta, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(valor, style = MaterialTheme.typography.titleMedium)
     }
 }
 

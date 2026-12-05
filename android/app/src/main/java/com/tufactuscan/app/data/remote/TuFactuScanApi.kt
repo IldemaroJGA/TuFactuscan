@@ -1,13 +1,17 @@
 package com.tufactuscan.app.data.remote
 
+import com.tufactuscan.app.data.remote.dto.DocumentoDetalleDto
 import com.tufactuscan.app.data.remote.dto.DocumentoResumenDto
+import com.tufactuscan.app.data.remote.dto.EstadoRequestDto
 import com.tufactuscan.app.data.remote.dto.LoginRequestDto
 import com.tufactuscan.app.data.remote.dto.LoginResponseDto
 import com.tufactuscan.app.data.remote.dto.PaginaDto
 import com.tufactuscan.app.data.remote.dto.UsuarioDto
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
@@ -40,4 +44,12 @@ interface TuFactuScanApi {
         @Query("page") pagina: Int = 0,
         @Query("size") tamano: Int = 50
     ): PaginaDto<DocumentoResumenDto>
+
+    /** Documento completo: datos, líneas, ficheros adjuntos y albaranes vinculados. */
+    @GET("api/documentos/{id}")
+    suspend fun documento(@Path("id") id: Long): DocumentoDetalleDto
+
+    /** Cambia el estado (PENDIENTE, REVISADO o PAGADO). El backend solo lo permite a un ADMIN. */
+    @PATCH("api/documentos/{id}/estado")
+    suspend fun cambiarEstado(@Path("id") id: Long, @Body peticion: EstadoRequestDto): DocumentoDetalleDto
 }

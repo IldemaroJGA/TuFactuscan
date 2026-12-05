@@ -35,3 +35,59 @@ data class DocumentoResumenDto(
     val numAlbaranes: Int,
     val actualizadoEn: String?
 )
+
+/**
+ * Documento completo (DocumentoDetalle en el backend).
+ *
+ * Uso: lo devuelve GET /api/documentos/{id} y lo muestra la pantalla de
+ * detalle. Las listas pueden llegar a null si Gson no las encuentra en el
+ * JSON, por eso se leen siempre con .orEmpty().
+ */
+data class DocumentoDetalleDto(
+    val id: Long,
+    val uuid: String,
+    val tipo: String,
+    val numero: String?,
+    val fechaEmision: String?,
+    val baseImponible: BigDecimal?,
+    val cuotaIva: BigDecimal?,
+    val total: BigDecimal?,
+    val estado: String,
+    val proveedorId: Long?,
+    val proveedorNombre: String?,
+    val proveedorNif: String?,
+    val facturaId: Long?,
+    val facturaNumero: String?,
+    val textoOcr: String?,
+    val observaciones: String?,
+    val usuarioId: Long?,
+    val usuarioNombre: String?,
+    val creadoEn: String?,
+    val actualizadoEn: String?,
+    val lineas: List<LineaDto>?,
+    val ficheros: List<FicheroDto>?,
+    val albaranes: List<DocumentoResumenDto>?
+)
+
+/** Línea de detalle de un documento (concepto, cantidad, precio, IVA e importe). */
+data class LineaDto(
+    val id: Long?,
+    val orden: Int,
+    val descripcion: String?,
+    val cantidad: BigDecimal?,
+    val precioUnitario: BigDecimal?,
+    val ivaPorcentaje: BigDecimal?,
+    val importe: BigDecimal?
+)
+
+/** Datos de una imagen o PDF adjunto (el contenido se descargará en el bloque A4). */
+data class FicheroDto(
+    val id: Long,
+    val pagina: Int,
+    val tipoMime: String?,
+    val tamanoBytes: Long,
+    val pdf: Boolean
+)
+
+/** Cuerpo de PATCH /api/documentos/{id}/estado. Ejemplo: EstadoRequestDto("PAGADO"). */
+data class EstadoRequestDto(val estado: String)

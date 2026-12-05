@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tufactuscan.app.data.sesion.EstadoSesion
+import com.tufactuscan.app.ui.detalle.DetalleScreen
+import com.tufactuscan.app.ui.detalle.DetalleViewModel
 import com.tufactuscan.app.ui.documentos.DocumentosScreen
 import com.tufactuscan.app.ui.documentos.DocumentosViewModel
 import com.tufactuscan.app.ui.login.LoginScreen
@@ -69,7 +71,20 @@ private fun AppTuFactuScan(contenedor: AppContainer) {
             val vm = viewModel(key = "documentos-${e.sesion.email}") {
                 DocumentosViewModel(contenedor.documentoRepository, contenedor.authRepository)
             }
-            DocumentosScreen(vm, e.sesion)
+            DocumentosScreen(vm, e.sesion) { doc, onVolver, modifier ->
+                // Un ViewModel por documento (y por usuario): al volver a un documento ya abierto
+                // se reutiliza y no se descarga otra vez.
+                val vmDetalle = viewModel(key = "detalle-${e.sesion.email}-${doc.id}") {
+                    DetalleViewModel(doc.id, contenedor.documentoRepository, contenedor.authRepository)
+                }
+                DetalleScreen(
+                    viewModel = vmDetalle,
+                    esAdmin = e.sesion.esAdmin,
+                    onVolver = onVolver,
+                    onEstadoCambiado = vm::cargar,   // refresca la etiqueta de estado en el listado
+                    modifier = modifier
+                )
+            }
         }
     }
 }
