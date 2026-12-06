@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Capa monocroma para los iconos temáticos de Android 13+: el sistema la tiñe con el color del fondo de pantalla.
+  Logo de TuFactuScan (propuesta A+B · 2 «Tinta»): las esquinas de un escáner
+  enmarcan las iniciales TF, con la línea de lectura debajo.
+  El dibujo original mide 96 x 96; aquí se reduce (x0,7667) y se centra en el
+  lienzo de 108 x 108 del icono adaptable, para que quede dentro de la zona
+  segura (círculo de 66 dp) y no se recorte con ninguna forma de icono.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="17.2"
+        android:translateY="17.2"
+        android:scaleX="0.7667"
+        android:scaleY="0.7667">
+        <path
+            android:pathData="M18,32V22a4,4 0,0 1,4 -4h10M64,18h10a4,4 0,0 1,4 4v10M78,64v10a4,4 0,0 1,-4 4H64M32,78H22a4,4 0,0 1,-4 -4V64"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="4"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <group android:translateY="-2">
+            <path android:pathData="M26,32h24v7H42v28h-8V39h-8z" android:fillColor="#FFFFFFFF" />
+            <path android:pathData="M54,32h18v7H62v6h9v7h-9v15h-8z" android:fillColor="#FFFFFFFF" />
+        </group>
+        <path android:pathData="M28,70h40a2,2 0,0 1,0 4h-40a2,2 0,0 1,0 -4z" android:fillColor="#FFFFFFFF" />
+    </group>
+</vector>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Logo completo de TuFactuScan (icono con su fondo redondeado) para usarlo
+  dentro de la app: componente Logo() en ui/comun/Componentes.kt.
+  Mismo dibujo que el icono del lanzador, a tamaño real (96 x 96).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:fillColor="#FF1A1F36"
+        android:pathData="M22,0h52a22,22 0,0 1,22 22v52a22,22 0,0 1,-22 22h-52a22,22 0,0 1,-22 -22v-52a22,22 0,0 1,22 -22z" />
+    <group>
+        <path
+            android:pathData="M18,32V22a4,4 0,0 1,4 -4h10M64,18h10a4,4 0,0 1,4 4v10M78,64v10a4,4 0,0 1,-4 4H64M32,78H22a4,4 0,0 1,-4 -4V64"
+            android:strokeColor="#FF818CF8"
+            android:strokeWidth="4"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <group android:translateY="-2">
+            <path android:pathData="M26,32h24v7H42v28h-8V39h-8z" android:fillColor="#FFFFFFFF" />
+            <path android:pathData="M54,32h18v7H62v6h9v7h-9v15h-8z" android:fillColor="#FFFFFFFF" />
+        </group>
+        <path android:pathData="M28,70h40a2,2 0,0 1,0 4h-40a2,2 0,0 1,0 -4z" android:fillColor="#FF818CF8" />
+    </group>
+</vector>

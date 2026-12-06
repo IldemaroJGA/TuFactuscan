@@ -87,7 +87,7 @@ private fun PanelPresentacion(modifier: Modifier, compacto: Boolean = false) {
         modifier.background(Indigo).padding(if (compacto) 24.dp else 48.dp),
         verticalArrangement = Arrangement.spacedBy(if (compacto) 12.dp else 24.dp)
     ) {
-        Logo(colorFondo = Color.White.copy(alpha = 0.2f), colorTexto = Color.White)
+        Logo(colorTexto = Color.White, colorScan = Color(0xFFC7D2FE))   // sobre el panel índigo
         Text(
             "Tus facturas y albaranes, digitalizados en segundos.",
             color = Color.White,

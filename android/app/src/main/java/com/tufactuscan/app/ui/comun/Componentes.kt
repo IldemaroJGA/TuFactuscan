@@ -1,5 +1,6 @@
 package com.tufactuscan.app.ui.comun
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,10 +15,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tufactuscan.app.R
 import com.tufactuscan.app.ui.theme.Indigo
 import com.tufactuscan.app.ui.theme.PagadoFondo
 import com.tufactuscan.app.ui.theme.PagadoTexto
@@ -46,20 +52,36 @@ fun DisenoAdaptable(contenido: @Composable (esTablet: Boolean) -> Unit) {
     }
 }
 
-/** Logotipo de la app: cuadrado de color con el nombre al lado. */
+/**
+ * Logotipo de la app: el icono (propuesta A+B · 2 «Tinta») y el nombre.
+ *
+ * Uso: Logo() en la barra superior; sobre un fondo de color, como el panel
+ * índigo del login: Logo(colorTexto = Color.White, colorScan = IndigoClaro).
+ * El nombre se escribe Tu (normal) + Factu (negrita) + Scan (negrita y en
+ * color), igual que en el logotipo de la memoria.
+ */
 @Composable
-fun Logo(colorFondo: Color = Indigo, colorTexto: Color = MaterialTheme.colorScheme.onBackground) {
+fun Logo(
+    colorTexto: Color = MaterialTheme.colorScheme.onBackground,
+    colorScan: Color = Indigo
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .background(colorFondo, RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("TF", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        }
+        Image(
+            painter = painterResource(R.drawable.logo_tufactuscan),
+            contentDescription = null,   // decorativo: el nombre ya va escrito al lado
+            modifier = Modifier.size(34.dp)
+        )
         Box(Modifier.width(10.dp))
-        Text("TuFactuScan", color = colorTexto, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append("Tu") }
+                withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("Factu") }
+                withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold, color = colorScan)) { append("Scan") }
+            },
+            color = colorTexto,
+            fontSize = 18.sp,
+            maxLines = 1
+        )
     }
 }
 
