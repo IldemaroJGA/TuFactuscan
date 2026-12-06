@@ -19,11 +19,19 @@ import java.nio.charset.StandardCharsets;
  *
  * <ul>
  *   <li>401: no hay token, ha caducado o su firma no es válida.</li>
+ *   <li>401: el usuario del token ha sido desactivado.</li>
  *   <li>403: el token es válido pero el rol no permite la acción.</li>
+ *   <li>429: se ha superado el límite de peticiones por minuto.</li>
  * </ul>
  */
 @Component
 public class RespuestasSeguridad {
+
+    private final RegistroSeguridad registro;
+
+    public RespuestasSeguridad(RegistroSeguridad registro) {
+        this.registro = registro;
+    }
 
     /** Se ejecuta cuando la petición no está autenticada (401). */
     public AuthenticationEntryPoint noAutenticado() {
@@ -34,9 +42,29 @@ public class RespuestasSeguridad {
 
     /** Se ejecuta cuando el usuario no tiene permiso (403). */
     public AccessDeniedHandler accesoDenegado() {
-        return (peticion, respuesta, excepcion) ->
-                escribir(respuesta, 403, "SIN_PERMISO",
-                        "No tienes permiso para realizar esta acción");
+        return (peticion, respuesta, excepcion) -> {
+            registro.accesoDenegado();
+            escribir(respuesta, 403, "SIN_PERMISO",
+                    "No tienes permiso para realizar esta acción");
+        };
+    }
+
+    /** Responde 401 cuando el token es válido pero el usuario está desactivado. Lo usa {@code FiltroUsuarioActivo}. */
+    public void usuarioDesactivado(HttpServletResponse respuesta) throws IOException {
+        escribir(respuesta, 401, "USUARIO_DESACTIVADO",
+                "Tu usuario ha sido desactivado. Contacta con el administrador de tu empresa");
+    }
+
+    /**
+     * Responde 429 cuando se supera el límite de peticiones. Lo usa
+     * {@code FiltroLimitePeticiones}.
+     *
+     * @param segundos segundos que hay que esperar; van también en la cabecera {@code Retry-After}
+     */
+    public void demasiadasPeticiones(HttpServletResponse respuesta, long segundos) throws IOException {
+        respuesta.setHeader("Retry-After", String.valueOf(segundos));
+        escribir(respuesta, 429, "DEMASIADAS_PETICIONES",
+                "Has hecho demasiadas peticiones. Espera " + segundos + " segundos y vuelve a intentarlo");
     }
 
     /**

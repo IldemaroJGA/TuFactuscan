@@ -70,3 +70,20 @@ tufactuscan:
     carpeta: ${FICHEROS_CARPETA:./uploads}
   # Crea los usuarios de prueba al arrancar si no existen (desactivar en producción)
   datos-iniciales: ${DATOS_INICIALES:true}
+  # Límite de peticiones por minuto para evitar abusos (responde 429 al superarlo).
+  limite:
+    activo: ${LIMITE_ACTIVO:true}
+    # true SOLO detrás de un proxy de confianza (ngrok): toma la IP real de X-Forwarded-For
+    confiar-proxy: ${LIMITE_CONFIAR_PROXY:false}
+    # Login y registro, por dirección IP (frena la fuerza bruta de contraseñas)
+    publicas-por-minuto: ${LIMITE_PUBLICAS:20}
+    # Sincronización y subida de ficheros, por usuario (frena las cargas masivas)
+    subidas-por-minuto: ${LIMITE_SUBIDAS:30}
+    # Resto de la API, por usuario
+    general-por-minuto: ${LIMITE_GENERAL:120}
+  seguridad:
+    # Segundos que se recuerda si un usuario está activo (al desactivarlo desde la API el corte es inmediato)
+    cache-activo-segundos: ${CACHE_USUARIO_SEGUNDOS:30}
+  # Carpeta del registro de seguridad (seguridad.log, uno por día, 30 días). Fuera de Git: contiene datos personales.
+  logs:
+    carpeta: ${LOGS_CARPETA:./logs}

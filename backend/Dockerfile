@@ -30,7 +30,7 @@ WORKDIR /app
 
 # Usuario sin privilegios: si alguien comprometiera la aplicación, no sería root
 RUN useradd --system --uid 1001 tufactuscan \
-    && mkdir -p /app/uploads \
+    && mkdir -p /app/uploads /app/logs \
     && chown -R tufactuscan /app
 
 COPY --from=compilacion /app/target/*.jar app.jar
@@ -41,6 +41,7 @@ USER tufactuscan
 # el 75 % de la memoria que tenga el contenedor.
 ENV TZ=Europe/Madrid \
     FICHEROS_CARPETA=/app/uploads \
+    LOGS_CARPETA=/app/logs \
     JAVA_OPTS="-XX:MaxRAMPercentage=75"
 
 EXPOSE 8080

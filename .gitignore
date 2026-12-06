@@ -22,6 +22,7 @@ captures/
 .externalNativeBuild/
 .cxx/
 
-# Secretos y ficheros subidos
+# Secretos, ficheros subidos y registros (contienen datos personales)
 .env
 uploads/
+logs/

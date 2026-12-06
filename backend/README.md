@@ -70,6 +70,41 @@ powershell -ExecutionPolicy Bypass -File pruebas\prueba-bloque4.ps1
 
 Deben salir en verde 40 (bloque 3), 19 (registro) y 26 (bloque 4: ficheros y sincronización) comprobaciones. Se pueden repetir: lo que crean lo borran o lo desactivan al terminar.
 
+## Límite de peticiones (contra abusos)
+
+Cada petición a `/api` gasta una «ficha» de un cubo que se rellena con el tiempo (algoritmo *token bucket*, paquete `comun/limite`). Si el cubo se vacía, la API responde **429 Too Many Requests** con la cabecera `Retry-After` (segundos que hay que esperar).
+
+| Tipo | Rutas | Límite | Se cuenta por |
+| --- | --- | --- | --- |
+| Pública | `POST /api/auth/login`, `POST /api/auth/registro` | 20 / minuto | IP |
+| Subida | `POST /api/sync/subir`, `POST /api/documentos/{id}/ficheros` | 30 / minuto | Usuario |
+| General | resto de `/api` | 120 / minuto | Usuario (o IP sin sesión) |
+
+Los contadores están en memoria (válido para un único servidor). Detrás de ngrok hay que poner `LIMITE_CONFIAR_PROXY=true` para usar la IP real de `X-Forwarded-For`; en desarrollo se deja en `false` para que nadie pueda falsificar esa cabecera.
+
+Para probarlo (ejecútalo **el último**, porque deja el login bloqueado desde tu IP durante unos segundos):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File pruebas\prueba-limite.ps1
+```
+
+## Usuario desactivado y registro de seguridad
+
+- **Corte inmediato.** `FiltroUsuarioActivo` comprueba en cada petición que el usuario del token sigue activo (con una memoria de 30 s para no consultar MySQL cada vez). Al desactivar a alguien desde la API la memoria se borra, así que su token deja de funcionar al momento: **401 `USUARIO_DESACTIVADO`**.
+- **Registro de seguridad.** `RegistroSeguridad` escribe en `logs/seguridad.log` (un fichero por día, se guardan 30 días) los logins correctos y fallidos, las altas de empresa, los 429, los 403, los accesos de usuarios desactivados y los cambios de estado, rol y contraseña. Ejemplo:
+
+  ```
+  2026-12-07 10:15:02 | LOGIN_FALLIDO        | email=ana@empresa.es | ip=83.45.12.7
+  ```
+
+  Contiene datos personales (correo e IP): la carpeta `logs/` está en `.gitignore` y en Docker va al volumen `logs_data`.
+
+Para probarlo:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File pruebas\prueba-desactivado.ps1
+```
+
 ## Documentación de la API (Swagger)
 
 Con el backend arrancado, abre `http://localhost:8080/swagger-ui.html`. Para probar las rutas protegidas:
@@ -101,3 +136,8 @@ Las imágenes y PDF subidos se guardan en el volumen `ficheros_data`, que se con
 | `DATOS_INICIALES` | true | Crear los usuarios de prueba al arrancar |
 | `FICHEROS_CARPETA` | `./uploads` | Carpeta de las imágenes y PDF subidos (ignorada por Git) |
 | `SWAGGER_ACTIVO` | true | Publicar la documentación Swagger |
+| `LIMITE_ACTIVO` | true | Activar el límite de peticiones |
+| `LIMITE_CONFIAR_PROXY` | false | Tomar la IP de `X-Forwarded-For` (solo detrás de ngrok) |
+| `LIMITE_PUBLICAS`, `LIMITE_SUBIDAS`, `LIMITE_GENERAL` | 20, 30, 120 | Peticiones por minuto de cada tipo |
+| `CACHE_USUARIO_SEGUNDOS` | 30 | Segundos que se recuerda si un usuario está activo |
+| `LOGS_CARPETA` | `./logs` | Carpeta del registro de seguridad `seguridad.log` |

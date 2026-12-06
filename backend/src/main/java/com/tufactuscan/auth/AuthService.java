@@ -7,6 +7,7 @@ import com.tufactuscan.comun.error.ConflictoException;
 import com.tufactuscan.comun.error.CredencialesInvalidasException;
 import com.tufactuscan.comun.error.DatosInvalidosException;
 import com.tufactuscan.comun.error.NoEncontradoException;
+import com.tufactuscan.comun.seguridad.RegistroSeguridad;
 import com.tufactuscan.comun.seguridad.TokenService;
 import com.tufactuscan.comun.seguridad.UsuarioActual;
 import com.tufactuscan.comun.validacion.ValidadorNif;
@@ -51,13 +52,16 @@ public class AuthService {
     private final EmpresaRepository empresas;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final RegistroSeguridad registro;
 
     public AuthService(UsuarioRepository usuarios, EmpresaRepository empresas,
-                       PasswordEncoder passwordEncoder, TokenService tokenService) {
+                       PasswordEncoder passwordEncoder, TokenService tokenService,
+                       RegistroSeguridad registro) {
         this.usuarios = usuarios;
         this.empresas = empresas;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
+        this.registro = registro;
     }
 
     /**
@@ -110,6 +114,7 @@ public class AuthService {
         admin.aceptarPrivacidad(VERSION_PRIVACIDAD);
         admin.setUltimoAcceso(LocalDateTime.now());
         usuarios.save(admin);
+        registro.altaEmpresa(empresa.getId(), admin.getId(), email);
 
         TokenService.TokenGenerado token = tokenService.generar(admin);
         return new LoginResponse(token.token(), "Bearer", token.expiraEn(), UsuarioResponse.desde(admin));
@@ -135,8 +140,10 @@ public class AuthService {
         boolean passwordCorrecta = passwordEncoder.matches(peticion.password(), hash);
 
         if (usuario == null || !passwordCorrecta || !usuario.isActivo()) {
+            registro.loginFallido(email);
             throw new CredencialesInvalidasException();
         }
+        registro.loginCorrecto(usuario.getId(), email);
 
         usuario.setUltimoAcceso(LocalDateTime.now());   // se guarda al terminar la transacción
         TokenService.TokenGenerado token = tokenService.generar(usuario);

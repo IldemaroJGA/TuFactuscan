@@ -4,7 +4,7 @@
 | --- | --- |
 | Proyecto | TuFactuScan, Proyecto Final DAM |
 | Autor | Ildemaro Gotera |
-| Última actualización | 06/12/2026 |
+| Última actualización | 07/12/2026 |
 
 ## Resumen
 
@@ -17,7 +17,9 @@
 | Fase 2 · Bloque 4 | Ficheros, sincronización sin conexión, Swagger y Docker | 31 | 31 | Superada |
 | Fase 3 · Registro | Registro de clientes y reglas del NIF | 19 | 19 | Superada |
 | Fase 3 · App Android | Pruebas manuales de la app (A1, A2, A3.1) | 22 | 22 | Superada |
-| **Total** | | **132** | **132** | **Superadas** |
+| Fase 3 · Seguridad | Límite de peticiones (429) | 12 | 12 | Superada |
+| Fase 3 · Seguridad | Corte del usuario desactivado y registro de seguridad | 13 | 13 | Superada |
+| **Total** | | **157** | **157** | **Superadas** |
 
 ## Entorno de pruebas
 
@@ -257,6 +259,53 @@ Las decisiones y reglas están en `docs/fase3/registro-clientes.md`.
 | REG-18 | Consulta un proveedor del taller | 404 | Coincide | 06/12/2026 | Superada |
 | REG-19 | Se da de alta como su propio proveedor | 400 | Coincide | 06/12/2026 | Superada |
 
+## Fase 3 · Seguridad: límite de peticiones y usuario desactivado
+
+Medidas contra abusos añadidas tras revisar «¿qué pasa si alguien abusa del sistema?». Están explicadas en `backend/README.md`.
+
+- **Límite de peticiones** (algoritmo *token bucket*): login y registro, 20 por minuto por IP; subidas, 30 por minuto por usuario; resto de la API, 120 por minuto por usuario. Al superarlo, 429 con `Retry-After`.
+- **Corte inmediato del usuario desactivado:** antes, un usuario desactivado podía seguir usando su token hasta 8 horas; ahora recibe 401 en la siguiente petición.
+- **Registro de seguridad:** `logs/seguridad.log`, un fichero por día que se conserva 30 días, con logins, altas, 429, 403, accesos de usuarios desactivados y cambios de estado, rol y contraseña.
+
+**Cómo se ejecuta:** con el backend arrancado, desde la carpeta `backend`, **dejando 1 minuto entre script y script** (ver INC-11) y con `prueba-limite.ps1` la última:
+`powershell -ExecutionPolicy Bypass -File pruebas\prueba-desactivado.ps1`
+`powershell -ExecutionPolicy Bypass -File pruebas\prueba-limite.ps1`
+
+**Resultado de la ejecución:** 13 OK y 12 OK, 0 FALLOS (07/12/2026). Con estas medidas activas se repitieron todos los scripts anteriores (seguridad 11, bloque 3 40, registro 19, bloque 4 26): todos en verde. Evidencias: `capturas/F3-seguridad-desactivado.png` (incluye las últimas líneas de `seguridad.log`) y `capturas/F3-seguridad-limite.png`.
+
+### Límite de peticiones (`prueba-limite.ps1`)
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| LIM-01 | Login del admin y del empleado | 200 con token | Coincide | 07/12/2026 | Superada |
+| LIM-02 | 10 consultas seguidas de un usuario normal | Ninguna se bloquea | Coincide | 07/12/2026 | Superada |
+| LIM-03 | Subidas (`POST /sync/subir`) en bucle del mismo usuario | 429 antes del envío 32 (límite 30/min) | Coincide | 07/12/2026 | Superada |
+| LIM-04 | Subidas anteriores al bloqueo | Todas 200 | Coincide | 07/12/2026 | Superada |
+| LIM-05 | Respuesta 429 de las subidas | Cabecera `Retry-After` ≥ 1 segundo | Coincide | 07/12/2026 | Superada |
+| LIM-06 | Con las subidas bloqueadas, el mismo usuario consulta (`GET /auth/me`) | 200 (cada tipo tiene su propio límite) | Coincide | 07/12/2026 | Superada |
+| LIM-07 | Otro usuario de la misma empresa sube | 200 (se cuenta por usuario) | Coincide | 07/12/2026 | Superada |
+| LIM-08 | Logins fallidos en bucle desde la misma IP | 429 antes del intento 22 (límite 20/min) | Coincide | 07/12/2026 | Superada |
+| LIM-09 | Intentos anteriores al bloqueo | Todos 401 | Coincide | 07/12/2026 | Superada |
+| LIM-10 | Cuerpo de la respuesta 429 | `DEMASIADAS_PETICIONES` y `Retry-After` | Coincide | 07/12/2026 | Superada |
+| LIM-11 | Login con la contraseña correcta durante el bloqueo | 429 (el bloqueo es por IP) | Coincide | 07/12/2026 | Superada |
+| LIM-12 | Login pasado el tiempo de `Retry-After` | 200: el bloqueo se levanta solo | Coincide | 07/12/2026 | Superada |
+
+### Usuario desactivado y registro de seguridad (`prueba-desactivado.ps1`)
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| DES-01 | Login del admin del taller | 200 con token | Coincide | 07/12/2026 | Superada |
+| DES-02 | El admin crea un empleado de prueba | 201 | Coincide | 07/12/2026 | Superada |
+| DES-03 | El empleado inicia sesión y usa la API | 200 | Coincide | 07/12/2026 | Superada |
+| DES-04 | El admin desactiva al empleado (`DELETE /usuarios/{id}`) | 204 | Coincide | 07/12/2026 | Superada |
+| DES-05 | El empleado usa su token, que aún no ha caducado | 401 `USUARIO_DESACTIVADO` al momento | Coincide | 07/12/2026 | Superada |
+| DES-06 | El token desactivado en otra ruta (`GET /documentos`) | 401 | Coincide | 07/12/2026 | Superada |
+| DES-07 | El empleado desactivado intenta iniciar sesión | 401 | Coincide | 07/12/2026 | Superada |
+| DES-08 | El admin lo reactiva (`PUT /usuarios/{id}`) | Su token vuelve a funcionar al momento | Coincide | 07/12/2026 | Superada |
+| DES-09 | Un empleado entra en la gestión de usuarios | 403 | Coincide | 07/12/2026 | Superada |
+| DES-10 | `seguridad.log`: login fallido | Línea `LOGIN_FALLIDO` con el correo | Coincide | 07/12/2026 | Superada |
+| DES-11 | `seguridad.log`: desactivación | Línea `USUARIO_DESACTIVADO` con quién lo hizo y a quién | Coincide | 07/12/2026 | Superada |
+| DES-12 | `seguridad.log`: uso del token desactivado | Líneas `ACCESO_DESACTIVADO` con la ruta | Coincide | 07/12/2026 | Superada |
+| DES-13 | `seguridad.log`: acceso sin permiso | Línea `ACCESO_DENEGADO` con `GET /api/usuarios` | Coincide | 07/12/2026 | Superada |
+
 ## Fase 3 · App Android (pruebas manuales)
 
 **Cómo se ejecuta:** a mano en el emulador o en una tablet, con MySQL (Docker) y el backend arrancados y
@@ -344,3 +393,4 @@ Problemas encontrados durante las pruebas y cómo se resolvieron.
 | INC-08 | 06/12/2026 | 3 · Registro | El OCR descartaba los NIF de los datos de prueba (B12345678, A11111111…) | Se habían inventado sin calcular la letra o el dígito de control, y el OCR y el registro comprueban ese control | NIF de prueba corregidos en `02_datos_prueba.sql` (B12345674, A11111119, B22222228, B33333337, B44444446) y en `DatosIniciales`; los scripts generan CIF válidos con `NuevoCif` |
 | INC-09 | 06/12/2026 | 3 · App | La app se quedaba en el logo al arrancar y el Logcat no mostraba el proceso | El emulador anterior estaba colgado y el equipo iba justo de memoria (Android Studio, emulador, IntelliJ, Docker y Chrome a la vez) | Se borró el emulador, se liberó memoria (70 % de uso) y se creó uno nuevo: Pixel 7 con imagen «Google Play» (API 34/35) |
 | INC-10 | 06/12/2026 | 2 · B4 | Al repetir las pruebas sin recrear la base de datos fallaban «el admin solo ve usuarios de su empresa (2)» y los recuentos de documentos del bloque 3 | Las pruebas contaban un número exacto de registros: `prueba-bloque3.ps1` deja un empleado desactivado (los usuarios no se borran) y un documento de prueba de la B4-31 seguía activo. No era un fallo de seguridad: «de otra empresa: 0» | La prueba de seguridad comprueba ahora «al menos 2 y ninguno de otra empresa». Los recuentos del bloque 3 se basan en los datos de prueba iniciales: se ejecutan con la base de datos recién creada o sin documentos de prueba activos |
+| INC-11 | 07/12/2026 | 3 · Seguridad | Al lanzar los scripts de prueba uno detrás de otro, `prueba-bloque4.ps1` no podía iniciar sesión (2 OK, 19 FALLOS) | No era un error: entre todos los scripts hacían más de 20 logins y registros en unos 5 segundos desde la misma IP y el nuevo límite de peticiones respondió 429, como haría ante un ataque. `seguridad.log` lo muestra con varias líneas `LIMITE_SUPERADO publica:ip:...` | Ejecutar los scripts de uno en uno, dejando 1 minuto entre ellos (el límite se recupera a 1 intento cada 3 segundos) y `prueba-limite.ps1` el último. Con eso, todos en verde |

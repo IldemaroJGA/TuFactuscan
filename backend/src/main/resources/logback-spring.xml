@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  TuFactuScan - Configuración de los registros (logs)
+
+  - Consola: igual que Spring Boot por defecto.
+  - Registro de seguridad: el logger "SEGURIDAD" (clase RegistroSeguridad) se
+    escribe además en <LOGS_CARPETA>/seguridad.log. Cada día empieza un fichero
+    nuevo (seguridad.2026-12-07.log...) y solo se guardan los últimos 30 días,
+    porque contiene datos personales (correos e IP) y el RGPD pide no
+    conservarlos más de lo necesario.
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+    <!-- Carpeta de los logs: tufactuscan.logs.carpeta en application.yml (variable LOGS_CARPETA) -->
+    <springProperty scope="context" name="LOGS" source="tufactuscan.logs.carpeta" defaultValue="./logs"/>
+
+    <appender name="SEGURIDAD_FICHERO" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOGS}/seguridad.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>${LOGS}/seguridad.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>30</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss} | %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- Los sucesos de seguridad van al fichero y también a la consola -->
+    <logger name="SEGURIDAD" level="INFO">
+        <appender-ref ref="SEGURIDAD_FICHERO"/>
+    </logger>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

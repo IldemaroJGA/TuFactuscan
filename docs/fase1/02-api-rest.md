@@ -12,10 +12,13 @@ La API tiene 28 endpoints bajo `/api`, agrupados en 8 recursos. Todos, salvo el 
 | --- | --- |
 | 200 / 201 / 204 | Correcto / creado / sin contenido (borrados) |
 | 400 | Datos no válidos |
-| 401 | Sin token o token caducado |
+| 401 | Sin token, token caducado o usuario desactivado (`USUARIO_DESACTIVADO`: el corte es inmediato aunque el token no haya caducado) |
 | 403 | El rol no permite la operación |
 | 404 | No existe o es de otra empresa (no se revela cuál de las dos) |
 | 409 | Conflicto: NIF duplicado, vínculo no permitido |
+| 429 | Límite de peticiones superado (cabecera `Retry-After` con los segundos de espera) |
+
+**Límite de peticiones (contra abusos).** Login y registro: 20 por minuto por dirección IP. Sincronización y subida de ficheros: 30 por minuto por usuario. Resto de la API: 120 por minuto por usuario. Se configuran con variables de entorno (ver `backend/README.md`).
 
 ## Documentación interactiva
 

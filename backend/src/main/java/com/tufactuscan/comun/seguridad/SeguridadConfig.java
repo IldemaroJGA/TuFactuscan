@@ -1,7 +1,11 @@
 package com.tufactuscan.comun.seguridad;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import com.tufactuscan.comun.limite.FiltroLimitePeticiones;
+import com.tufactuscan.comun.limite.LimitadorPeticiones;
+import com.tufactuscan.comun.limite.LimitePeticionesProperties;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -15,6 +19,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
 import javax.crypto.SecretKey;
@@ -30,9 +35,14 @@ import java.nio.charset.StandardCharsets;
  *
  * <p>{@link EnableMethodSecurity} permite proteger métodos concretos con
  * {@code @PreAuthorize("hasRole('ADMIN')")}.</p>
+ *
+ * <p>Después de validar el token coloca dos filtros propios, en este orden:
+ * {@link FiltroUsuarioActivo} (corta a los usuarios desactivados) y
+ * {@link FiltroLimitePeticiones} (límite de peticiones por minuto).</p>
  */
 @Configuration
 @EnableMethodSecurity
+@EnableConfigurationProperties(LimitePeticionesProperties.class)
 public class SeguridadConfig {
 
     /** Rutas a las que se puede acceder sin token. */
@@ -61,7 +71,10 @@ public class SeguridadConfig {
      * Cadena de filtros de seguridad que se aplica a cada petición HTTP.
      */
     @Bean
-    public SecurityFilterChain filtros(HttpSecurity http, RespuestasSeguridad respuestas) throws Exception {
+    public SecurityFilterChain filtros(HttpSecurity http, RespuestasSeguridad respuestas,
+                                       LimitePeticionesProperties limites,
+                                       ComprobadorUsuarioActivo comprobador,
+                                       RegistroSeguridad registro) throws Exception {
         http
                 // API sin sesiones ni cookies: el token viaja en cada petición, así que CSRF no aplica
                 .csrf(csrf -> csrf.disable())
@@ -83,7 +96,18 @@ public class SeguridadConfig {
                 // Respuestas JSON para 401 y 403
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(respuestas.noAutenticado())
-                        .accessDeniedHandler(respuestas.accesoDenegado()));
+                        .accessDeniedHandler(respuestas.accesoDenegado()))
+
+                // 1) Usuario desactivado (401): va justo después de validar el token
+                .addFilterAfter(
+                        new FiltroUsuarioActivo(comprobador, respuestas, registro),
+                        BearerTokenAuthenticationFilter.class)
+
+                // 2) Límite de peticiones por minuto (429). Va después del token
+                // para poder contar por usuario; sin sesión se cuenta por IP.
+                .addFilterAfter(
+                        new FiltroLimitePeticiones(limites, new LimitadorPeticiones(), respuestas, registro),
+                        FiltroUsuarioActivo.class);
 
         return http.build();
     }

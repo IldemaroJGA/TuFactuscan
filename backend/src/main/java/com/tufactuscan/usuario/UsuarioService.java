@@ -2,6 +2,8 @@ package com.tufactuscan.usuario;
 
 import com.tufactuscan.comun.error.ConflictoException;
 import com.tufactuscan.comun.error.NoEncontradoException;
+import com.tufactuscan.comun.seguridad.ComprobadorUsuarioActivo;
+import com.tufactuscan.comun.seguridad.RegistroSeguridad;
 import com.tufactuscan.comun.seguridad.UsuarioActual;
 import com.tufactuscan.empresa.EmpresaRepository;
 import com.tufactuscan.usuario.dto.CambioPasswordRequest;
@@ -22,6 +24,10 @@ import java.util.Locale;
  * son del ADMIN y siempre dentro de su empresa. Cambiar la contraseña propia
  * lo puede hacer cualquiera. Para que una empresa nunca se quede sin
  * administrador, un ADMIN no puede quitarse a sí mismo el rol ni desactivarse.</p>
+ *
+ * <p>Seguridad: al activar o desactivar a alguien se avisa a
+ * {@link ComprobadorUsuarioActivo} para que el corte sea inmediato, y los
+ * cambios de estado, rol y contraseña quedan en el registro de seguridad.</p>
  */
 @Service
 public class UsuarioService {
@@ -29,11 +35,16 @@ public class UsuarioService {
     private final UsuarioRepository usuarios;
     private final EmpresaRepository empresas;
     private final PasswordEncoder passwordEncoder;
+    private final ComprobadorUsuarioActivo comprobadorActivo;
+    private final RegistroSeguridad registro;
 
-    public UsuarioService(UsuarioRepository usuarios, EmpresaRepository empresas, PasswordEncoder passwordEncoder) {
+    public UsuarioService(UsuarioRepository usuarios, EmpresaRepository empresas, PasswordEncoder passwordEncoder,
+                          ComprobadorUsuarioActivo comprobadorActivo, RegistroSeguridad registro) {
         this.usuarios = usuarios;
         this.empresas = empresas;
         this.passwordEncoder = passwordEncoder;
+        this.comprobadorActivo = comprobadorActivo;
+        this.registro = registro;
     }
 
     /** Usuarios de la empresa del usuario autenticado (nunca de otra empresa). */
@@ -73,6 +84,13 @@ public class UsuarioService {
         if (esUnoMismo && (datos.rol() != Rol.ADMIN || !datos.activo())) {
             throw new ConflictoException("No puedes quitarte el rol de administrador ni desactivarte a ti mismo");
         }
+        if (usuario.getRol() != datos.rol()) {
+            registro.cambioRol(usuario.getId(), datos.rol().name());
+        }
+        if (usuario.isActivo() != datos.activo()) {
+            registro.cambioActivo(usuario.getId(), datos.activo());
+            comprobadorActivo.olvidar(usuario.getId());   // el corte o la vuelta es inmediata
+        }
         usuario.setNombre(datos.nombre().trim());
         usuario.setApellidos(textoOpcional(datos.apellidos()));
         usuario.setRol(datos.rol());
@@ -89,6 +107,8 @@ public class UsuarioService {
             throw new ConflictoException("No puedes desactivarte a ti mismo");
         }
         usuario.setActivo(false);
+        registro.cambioActivo(usuario.getId(), false);
+        comprobadorActivo.olvidar(usuario.getId());   // deja de poder usar su token al momento
     }
 
     /**
@@ -104,6 +124,7 @@ public class UsuarioService {
             throw new ConflictoException("La contraseña actual no es correcta");
         }
         usuario.setPasswordHash(passwordEncoder.encode(datos.passwordNueva()));
+        registro.cambioPassword(usuario.getId());
     }
 
     /** Texto opcional: null si viene vacío, o sin espacios a los lados. */

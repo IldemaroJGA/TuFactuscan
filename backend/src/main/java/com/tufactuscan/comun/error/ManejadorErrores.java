@@ -1,5 +1,6 @@
 package com.tufactuscan.comun.error;
 
+import com.tufactuscan.comun.seguridad.RegistroSeguridad;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -33,6 +34,13 @@ import java.util.Map;
 public class ManejadorErrores {
 
     private static final Logger log = LoggerFactory.getLogger(ManejadorErrores.class);
+
+    /** Para anotar los accesos sin permiso (403) en el registro de seguridad. */
+    private final RegistroSeguridad registro;
+
+    public ManejadorErrores(RegistroSeguridad registro) {
+        this.registro = registro;
+    }
 
     /** 400: algún campo no cumple las validaciones (@NotBlank, @Email...). */
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -97,6 +105,7 @@ public class ManejadorErrores {
     /** 403: el rol no permite la acción (lanzada por @PreAuthorize). */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiError> sinPermiso(AccessDeniedException ex) {
+        registro.accesoDenegado();
         return responder(HttpStatus.FORBIDDEN, "SIN_PERMISO", "No tienes permiso para realizar esta acción");
     }
 

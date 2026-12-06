@@ -53,7 +53,10 @@ services:
     volumes:
       # Las imágenes y PDF subidos se conservan aunque se recree el contenedor
       - ficheros_data:/app/uploads
+      # Registro de seguridad (seguridad.log): también se conserva
+      - logs_data:/app/logs
 
 volumes:
   mysql_data:
   ficheros_data:
+  logs_data:
