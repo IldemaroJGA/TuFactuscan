@@ -16,6 +16,10 @@ public record UsuarioCrearRequest(
         @Size(max = 100)
         String nombre,
 
+        /** Opcional para los empleados (en el registro del ADMIN es obligatorio). */
+        @Size(max = 150, message = "Los apellidos no pueden superar los 150 caracteres")
+        String apellidos,
+
         @NotBlank(message = "El email es obligatorio")
         @Email(message = "No es un email válido")
         @Size(max = 150)

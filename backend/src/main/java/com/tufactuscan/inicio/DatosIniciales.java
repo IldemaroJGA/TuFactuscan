@@ -1,5 +1,6 @@
 package com.tufactuscan.inicio;
 
+import com.tufactuscan.auth.AuthService;
 import com.tufactuscan.empresa.Empresa;
 import com.tufactuscan.empresa.EmpresaRepository;
 import com.tufactuscan.usuario.Rol;
@@ -26,8 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Usuarios creados (solo para desarrollo):</p>
  * <ul>
- *   <li>admin@tallergotera.es / Admin1234! (ADMIN, empresa B12345678)</li>
- *   <li>empleado@tallergotera.es / Empleado1234! (EMPLEADO, empresa B12345678)</li>
+ *   <li>admin@tallergotera.es / Admin1234! (ADMIN, empresa B12345674)</li>
+ *   <li>empleado@tallergotera.es / Empleado1234! (EMPLEADO, empresa B12345674)</li>
  *   <li>lahuerta@email.es / Huerta1234! (ADMIN, empresa 12345678Z)</li>
  * </ul>
  */
@@ -52,16 +53,16 @@ public class DatosIniciales implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        crearUsuarioSiNoExiste("B12345678", "Ildemaro Gotera", "admin@tallergotera.es", "Admin1234!", Rol.ADMIN);
-        crearUsuarioSiNoExiste("B12345678", "Laura Martín", "empleado@tallergotera.es", "Empleado1234!", Rol.EMPLEADO);
-        crearUsuarioSiNoExiste("12345678Z", "Carmen Ruiz", "lahuerta@email.es", "Huerta1234!", Rol.ADMIN);
+        crearUsuarioSiNoExiste("B12345674", "Ildemaro", "Gotera", "admin@tallergotera.es", "Admin1234!", Rol.ADMIN);
+        crearUsuarioSiNoExiste("B12345674", "Laura", "Martín", "empleado@tallergotera.es", "Empleado1234!", Rol.EMPLEADO);
+        crearUsuarioSiNoExiste("12345678Z", "Carmen", "Ruiz", "lahuerta@email.es", "Huerta1234!", Rol.ADMIN);
     }
 
     /**
      * Crea un usuario en la empresa indicada si su email no existe todavía.
      * Si la empresa no existe (no se cargaron los datos de prueba), lo avisa y no hace nada.
      */
-    private void crearUsuarioSiNoExiste(String nifEmpresa, String nombre, String email,
+    private void crearUsuarioSiNoExiste(String nifEmpresa, String nombre, String apellidos, String email,
                                         String passwordPlano, Rol rol) {
         if (usuarios.existsByEmail(email)) {
             return;
@@ -72,7 +73,13 @@ public class DatosIniciales implements ApplicationRunner {
             return;
         }
         String hash = passwordEncoder.encode(passwordPlano);
-        usuarios.save(new Usuario(empresa, nombre, email, hash, rol));
+        Usuario usuario = new Usuario(empresa, nombre, email, hash, rol);
+        usuario.setApellidos(apellidos);
+        // Los ADMIN de prueba se consideran registrados: aceptaron la política al darse de alta
+        if (rol == Rol.ADMIN) {
+            usuario.aceptarPrivacidad(AuthService.VERSION_PRIVACIDAD);
+        }
+        usuarios.save(usuario);
         log.info("Usuario de prueba creado: {} ({})", email, rol);
     }
 }

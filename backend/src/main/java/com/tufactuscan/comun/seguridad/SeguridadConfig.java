@@ -38,6 +38,7 @@ public class SeguridadConfig {
     /** Rutas a las que se puede acceder sin token. */
     private static final String[] RUTAS_PUBLICAS = {
             "/api/auth/login",
+            "/api/auth/registro",
             "/api/estado"
     };
 
@@ -68,7 +69,7 @@ public class SeguridadConfig {
 
                 // Reglas de acceso por ruta (las de rol concreto van en los métodos con @PreAuthorize)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/registro").permitAll()
                         .requestMatchers(RUTAS_PUBLICAS).permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())

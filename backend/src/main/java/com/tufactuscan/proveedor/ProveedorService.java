@@ -1,8 +1,10 @@
 package com.tufactuscan.proveedor;
 
 import com.tufactuscan.comun.error.ConflictoException;
+import com.tufactuscan.comun.error.DatosInvalidosException;
 import com.tufactuscan.comun.error.NoEncontradoException;
 import com.tufactuscan.comun.seguridad.UsuarioActual;
+import com.tufactuscan.comun.validacion.ValidadorNif;
 import com.tufactuscan.empresa.Empresa;
 import com.tufactuscan.empresa.EmpresaRepository;
 import com.tufactuscan.proveedor.dto.ProveedorRequest;
@@ -11,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Lógica de gestión de proveedores.
@@ -62,7 +63,7 @@ public class ProveedorService {
     public ProveedorResponse crear(ProveedorRequest datos) {
         Long empresaId = UsuarioActual.obtener().empresaId();
         String nif = normalizarNif(datos.nif());
-        comprobarNifLibre(empresaId, nif, null);
+        comprobarNif(empresaId, nif, null);
 
         Empresa empresa = empresas.getReferenceById(empresaId);
         Proveedor proveedor = new Proveedor(empresa, datos.nombre().trim(), nif);
@@ -76,7 +77,7 @@ public class ProveedorService {
         Long empresaId = UsuarioActual.obtener().empresaId();
         Proveedor proveedor = buscarEntidad(id, empresaId);
         String nif = normalizarNif(datos.nif());
-        comprobarNifLibre(empresaId, nif, id);
+        comprobarNif(empresaId, nif, id);
 
         proveedor.setNombre(datos.nombre().trim());
         proveedor.setNif(nif);
@@ -113,10 +114,26 @@ public class ProveedorService {
         proveedor.setDireccion(vacioANull(datos.direccion()));
     }
 
-    /** Lanza 409 si otro proveedor de la empresa ya tiene ese NIF. */
-    private void comprobarNifLibre(Long empresaId, String nif, Long idActual) {
+    /**
+     * Reglas del NIF de un proveedor (el NIF es opcional):
+     * <ol>
+     *   <li>Si se indica, debe ser válido (letra o dígito de control). 400 si no.</li>
+     *   <li>No puede ser el NIF de la propia empresa: en una factura recibida,
+     *       ese NIF es el del cliente, nunca el del proveedor. 400 si lo es.</li>
+     *   <li>No puede repetirse entre los proveedores de la empresa. 409 si se repite.</li>
+     * </ol>
+     */
+    private void comprobarNif(Long empresaId, String nif, Long idActual) {
         if (nif == null) {
             return;
+        }
+        if (!ValidadorNif.esValido(nif)) {
+            throw new DatosInvalidosException("nif", "El NIF no es válido: revisa la letra o el dígito de control");
+        }
+        String nifEmpresa = empresas.findById(empresaId).map(Empresa::getNif).orElse(null);
+        if (nif.equals(nifEmpresa)) {
+            throw new DatosInvalidosException("nif",
+                    "Ese NIF es el de tu propia empresa: en tus facturas eres el cliente, no el proveedor");
         }
         proveedores.findByEmpresaIdAndNif(empresaId, nif)
                 .filter(p -> !p.getId().equals(idActual))
@@ -125,12 +142,9 @@ public class ProveedorService {
                 });
     }
 
-    /** Quita espacios y guiones y pasa a mayúsculas: "b-1234 5678" -> "B12345678". */
+    /** Quita espacios, guiones y puntos y pasa a mayúsculas: "b-1234 5674" -> "B12345674". */
     private String normalizarNif(String nif) {
-        if (nif == null || nif.isBlank()) {
-            return null;
-        }
-        return nif.replaceAll("[\\s-]", "").toUpperCase(Locale.ROOT);
+        return ValidadorNif.normalizar(nif);
     }
 
     /** Convierte cadenas vacías en null para no guardar textos vacíos. */

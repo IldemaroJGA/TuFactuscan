@@ -34,4 +34,4 @@ ORDER BY mes, gasto DESC;
 -- Importes negativos (ck_documento_importes):
 -- UPDATE documento SET total = -5 WHERE id = 5;
 -- NIF de proveedor repetido en la misma empresa (uq_proveedor_nif):
--- INSERT INTO proveedor (empresa_id, nombre, nif) VALUES (1, 'Duplicado', 'A11111111');
+-- INSERT INTO proveedor (empresa_id, nombre, nif) VALUES (1, 'Duplicado', 'A11111119');

@@ -6,6 +6,7 @@ import com.tufactuscan.app.data.remote.dto.EstadoRequestDto
 import com.tufactuscan.app.data.remote.dto.LoginRequestDto
 import com.tufactuscan.app.data.remote.dto.LoginResponseDto
 import com.tufactuscan.app.data.remote.dto.PaginaDto
+import com.tufactuscan.app.data.remote.dto.ProveedorDto
 import com.tufactuscan.app.data.remote.dto.UsuarioDto
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -52,4 +53,8 @@ interface TuFactuScanApi {
     /** Cambia el estado (PENDIENTE, REVISADO o PAGADO). El backend solo lo permite a un ADMIN. */
     @PATCH("api/documentos/{id}/estado")
     suspend fun cambiarEstado(@Path("id") id: Long, @Body peticion: EstadoRequestDto): DocumentoDetalleDto
+
+    /** Busca un proveedor de la empresa por su NIF. Responde 404 si no existe. */
+    @GET("api/proveedores/nif/{nif}")
+    suspend fun proveedorPorNif(@Path("nif") nif: String): ProveedorDto
 }

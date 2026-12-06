@@ -48,6 +48,18 @@ function Login($Email, $Password) {
     return $null
 }
 
+# Genera un CIF válido al azar (B + 7 cifras + dígito de control), para no repetir NIF entre ejecuciones.
+function NuevoCif {
+    $cifras = "{0:D7}" -f (Get-Random -Minimum 0 -Maximum 9999999)
+    $suma = 0
+    for ($i = 1; $i -le 7; $i++) {
+        $d = [int][string]$cifras[$i - 1]
+        if ($i % 2 -eq 0) { $suma += $d } else { $doble = $d * 2; $suma += [int][math]::Floor($doble / 10) + ($doble % 10) }
+    }
+    $control = (10 - ($suma % 10)) % 10
+    return "B$cifras$control"
+}
+
 # Escribe un título de sección.
 function Seccion($Titulo) {
     Write-Host ""
@@ -70,16 +82,22 @@ Seccion "Proveedores"
 $r = Llamar "GET" "/proveedores" $admin
 Comprobar "El taller tiene sus 3 proveedores" ($r.Status -eq 200 -and @($r.Body).Count -eq 3)
 
-$r = Llamar "GET" "/proveedores/nif/A11111111" $empleado
+$r = Llamar "GET" "/proveedores/nif/A11111119" $empleado
 Comprobar "Buscar proveedor por NIF (tras el OCR)" ($r.Status -eq 200 -and $r.Body.id -eq 1)
 
-$r = Llamar "POST" "/proveedores" $admin @{ nombre = "Duplicado"; nif = "A11111111" }
+$r = Llamar "POST" "/proveedores" $admin @{ nombre = "Duplicado"; nif = "A11111119" }
 Comprobar "No se puede repetir un NIF en la empresa (409)" ($r.Status -eq 409)
 
 $r = Llamar "POST" "/proveedores" $admin @{ nombre = "Sin NIF válido"; nif = "1234" }
 Comprobar "NIF con formato incorrecto se rechaza (400)" ($r.Status -eq 400)
 
-$nifNuevo = "B" + (Get-Random -Minimum 10000000 -Maximum 99999999)
+$r = Llamar "POST" "/proveedores" $admin @{ nombre = "Control incorrecto"; nif = "B12345678" }
+Comprobar "NIF con letra o dígito de control incorrecto se rechaza (400)" ($r.Status -eq 400)
+
+$r = Llamar "POST" "/proveedores" $admin @{ nombre = "Mi propia empresa"; nif = "B12345674" }
+Comprobar "El NIF de la propia empresa no puede ser de un proveedor (400)" ($r.Status -eq 400)
+
+$nifNuevo = NuevoCif
 $r = Llamar "POST" "/proveedores" $empleado @{ nombre = "Proveedor de prueba"; nif = $nifNuevo }
 $proveedorNuevo = $r.Body.id
 Comprobar "Un empleado puede crear un proveedor" ($r.Status -eq 200 -and $proveedorNuevo)

@@ -10,23 +10,30 @@ erDiagram
 
     EMPRESA {
         bigint id PK
-        varchar nombre
+        varchar nombre "razón social"
+        varchar nombre_comercial
         varchar nif UK
         varchar email
         varchar telefono
         varchar direccion
+        char codigo_postal
+        varchar municipio
+        varchar provincia
         datetime creado_en
     }
     USUARIO {
         bigint id PK
         bigint empresa_id FK
         varchar nombre
+        varchar apellidos
         varchar email UK
         varchar password_hash
         enum rol "ADMIN | EMPLEADO"
         boolean activo
         datetime creado_en
         datetime ultimo_acceso
+        datetime privacidad_aceptada_en
+        varchar privacidad_version
     }
     PROVEEDOR {
         bigint id PK

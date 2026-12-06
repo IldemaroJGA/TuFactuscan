@@ -30,6 +30,10 @@ public class Usuario {
     @Column(nullable = false, length = 100)
     private String nombre;
 
+    /** Obligatorios al registrarse; opcionales en los empleados que da de alta el ADMIN. */
+    @Column(length = 150)
+    private String apellidos;
+
     /** Email de acceso; único en todo el sistema. */
     @Column(nullable = false, length = 150, unique = true)
     private String email;
@@ -53,6 +57,14 @@ public class Usuario {
     @Column(name = "ultimo_acceso")
     private LocalDateTime ultimoAcceso;
 
+    /** RGPD: momento en que aceptó la política de privacidad (prueba del consentimiento). */
+    @Column(name = "privacidad_aceptada_en")
+    private LocalDateTime privacidadAceptadaEn;
+
+    /** Versión de la política de privacidad que aceptó (por si el texto cambia en el futuro). */
+    @Column(name = "privacidad_version", length = 10)
+    private String privacidadVersion;
+
     /** Constructor vacío obligatorio para JPA. */
     protected Usuario() {
     }
@@ -75,6 +87,17 @@ public class Usuario {
         this.creadoEn = LocalDateTime.now();
     }
 
+    /** Guarda la aceptación de la política de privacidad en su versión actual (RGPD). */
+    public void aceptarPrivacidad(String version) {
+        this.privacidadAceptadaEn = LocalDateTime.now();
+        this.privacidadVersion = version;
+    }
+
+    /** "Ildemaro" + "Gotera Pérez" -> "Ildemaro Gotera Pérez" (sin espacios de más si no hay apellidos). */
+    public String getNombreCompleto() {
+        return (apellidos == null || apellidos.isBlank()) ? nombre : nombre + " " + apellidos;
+    }
+
     /** Indica si el usuario es administrador de su empresa. */
     public boolean esAdmin() {
         return rol == Rol.ADMIN;
@@ -88,6 +111,9 @@ public class Usuario {
 
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
+
+    public String getApellidos() { return apellidos; }
+    public void setApellidos(String apellidos) { this.apellidos = apellidos; }
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
@@ -105,4 +131,8 @@ public class Usuario {
 
     public LocalDateTime getUltimoAcceso() { return ultimoAcceso; }
     public void setUltimoAcceso(LocalDateTime ultimoAcceso) { this.ultimoAcceso = ultimoAcceso; }
+
+    public LocalDateTime getPrivacidadAceptadaEn() { return privacidadAceptadaEn; }
+
+    public String getPrivacidadVersion() { return privacidadVersion; }
 }

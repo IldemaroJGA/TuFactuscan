@@ -3,6 +3,7 @@ package com.tufactuscan.app.ui.documentos
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -23,6 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.VerticalDivider
@@ -37,8 +40,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,6 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tufactuscan.app.data.remote.dto.DocumentoResumenDto
 import com.tufactuscan.app.data.sesion.Sesion
+import com.tufactuscan.app.escaner.Captura
+import com.tufactuscan.app.escaner.rememberEscaner
+import com.tufactuscan.app.escaner.rememberSelectorPdf
 import com.tufactuscan.app.ui.comun.DisenoAdaptable
 import com.tufactuscan.app.ui.comun.EtiquetaEstado
 import com.tufactuscan.app.ui.comun.Logo
@@ -65,27 +73,28 @@ import kotlinx.coroutines.launch
  *   (la flecha o el botón «atrás» del sistema vuelven a la lista).
  * [detalle] dibuja el detalle de un documento; lo aporta MainActivity, que es
  * quien crea los ViewModels. Su segundo parámetro es la acción de volver
- * (null en tablet, donde no hace falta). El botón «Escanear» llega en el bloque A3.
+ * (null en tablet, donde no hace falta). El botón «Escanear» abre un menú
+ * con «Escanear documento» y «Subir PDF»; lo capturado se entrega a [onCaptura].
  */
 @Composable
 fun DocumentosScreen(
     viewModel: DocumentosViewModel,
     sesion: Sesion,
+    onCaptura: (Captura) -> Unit,
     detalle: @Composable (doc: DocumentoResumenDto, onVolver: (() -> Unit)?, modifier: Modifier) -> Unit
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val avisos = remember { SnackbarHostState() }
     val ambito = rememberCoroutineScope()
-    val proximamente: () -> Unit = {
-        ambito.launch { avisos.showSnackbar("El escáner estará disponible en el bloque A3") }
-    }
+    val escanear = rememberEscaner(onCaptura = onCaptura, onError = { mensaje -> ambito.launch { avisos.showSnackbar(mensaje) } })
+    val subirPdf = rememberSelectorPdf(onCaptura)
 
     Scaffold(
         snackbarHost = { SnackbarHost(avisos) },
         containerColor = MaterialTheme.colorScheme.background
     ) { relleno ->
         Column(Modifier.padding(relleno).fillMaxSize()) {
-            BarraSuperior(sesion, onEscanear = proximamente, onCerrarSesion = viewModel::cerrarSesion)
+            BarraSuperior(sesion, onEscanear = escanear, onSubirPdf = subirPdf, onCerrarSesion = viewModel::cerrarSesion)
             DisenoAdaptable { esTablet ->
                 val seleccionado = estado.seleccionado
                 if (esTablet) {
@@ -117,7 +126,7 @@ fun DocumentosScreen(
 
 /** Barra superior estilo Microsoft 365: logo, empresa, usuario y acciones. */
 @Composable
-private fun BarraSuperior(sesion: Sesion, onEscanear: () -> Unit, onCerrarSesion: () -> Unit) {
+private fun BarraSuperior(sesion: Sesion, onEscanear: () -> Unit, onSubirPdf: () -> Unit, onCerrarSesion: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -134,7 +143,24 @@ private fun BarraSuperior(sesion: Sesion, onEscanear: () -> Unit, onCerrarSesion
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        Button(onClick = onEscanear, shape = MaterialTheme.shapes.small) { Text("Escanear") }
+        // Botón principal con menú: escanear con la cámara o subir un PDF que ya se tiene
+        Box {
+            var menuAbierto by remember { mutableStateOf(false) }
+            Button(onClick = { menuAbierto = true }, shape = MaterialTheme.shapes.small) {
+                Text("Escanear")
+                Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+            }
+            DropdownMenu(expanded = menuAbierto, onDismissRequest = { menuAbierto = false }) {
+                DropdownMenuItem(
+                    text = { Text("Escanear documento") },
+                    onClick = { menuAbierto = false; onEscanear() }
+                )
+                DropdownMenuItem(
+                    text = { Text("Subir PDF") },
+                    onClick = { menuAbierto = false; onSubirPdf() }
+                )
+            }
+        }
         // Iniciales del usuario en un círculo
         Box(
             Modifier.size(36.dp).background(MaterialTheme.colorScheme.onBackground, CircleShape),

@@ -40,6 +40,14 @@ public class ManejadorErrores {
         return ResponseEntity.badRequest().body(error);
     }
 
+    /** 400: una regla de negocio sobre un campo (p. ej. NIF con letra de control incorrecta). */
+    @ExceptionHandler(DatosInvalidosException.class)
+    public ResponseEntity<ApiError> datosInvalidos(DatosInvalidosException ex) {
+        Map<String, String> campos = new LinkedHashMap<>();
+        campos.put(ex.getCampo(), ex.getMessage());
+        return ResponseEntity.badRequest().body(new ApiError(400, "VALIDACION", ex.getMessage(), campos));
+    }
+
     /** 400: el cuerpo de la petición no es un JSON válido o tiene tipos incorrectos. */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> jsonIncorrecto(HttpMessageNotReadableException ex) {

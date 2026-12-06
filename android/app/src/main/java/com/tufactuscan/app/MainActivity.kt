@@ -12,18 +12,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tufactuscan.app.data.sesion.EstadoSesion
+import com.tufactuscan.app.escaner.Captura
 import com.tufactuscan.app.ui.detalle.DetalleScreen
 import com.tufactuscan.app.ui.detalle.DetalleViewModel
 import com.tufactuscan.app.ui.documentos.DocumentosScreen
 import com.tufactuscan.app.ui.documentos.DocumentosViewModel
 import com.tufactuscan.app.ui.login.LoginScreen
 import com.tufactuscan.app.ui.login.LoginViewModel
+import com.tufactuscan.app.ui.revision.RevisionScreen
+import com.tufactuscan.app.ui.revision.RevisionViewModel
 import com.tufactuscan.app.ui.theme.TuFactuScanTheme
+import java.util.UUID
 
 /**
  * Única actividad de la app: aloja todas las pantallas de Compose.
@@ -71,7 +79,29 @@ private fun AppTuFactuScan(contenedor: AppContainer) {
             val vm = viewModel(key = "documentos-${e.sesion.email}") {
                 DocumentosViewModel(contenedor.documentoRepository, contenedor.authRepository)
             }
-            DocumentosScreen(vm, e.sesion) { doc, onVolver, modifier ->
+            // Revisión de un documento recién escaneado. revisionId identifica cada escaneo y
+            // sobrevive al giro de pantalla; la captura solo hace falta para crear su ViewModel.
+            var revisionId by rememberSaveable { mutableStateOf<String?>(null) }
+            var capturaNueva by remember { mutableStateOf<Captura?>(null) }
+
+            val idRevision = revisionId
+            if (idRevision != null) {
+                val vmRevision = viewModel(key = "revision-$idRevision") {
+                    RevisionViewModel(capturaNueva, contenedor.contexto, contenedor.proveedorRepository, contenedor.authRepository)
+                }
+                RevisionScreen(vmRevision, onCerrar = {
+                    vmRevision.liberar()
+                    capturaNueva = null
+                    revisionId = null
+                })
+            } else DocumentosScreen(
+                viewModel = vm,
+                sesion = e.sesion,
+                onCaptura = { captura ->
+                    capturaNueva = captura
+                    revisionId = UUID.randomUUID().toString()
+                }
+            ) { doc, onVolver, modifier ->
                 // Un ViewModel por documento (y por usuario): al volver a un documento ya abierto
                 // se reutiliza y no se descarga otra vez.
                 val vmDetalle = viewModel(key = "detalle-${e.sesion.email}-${doc.id}") {

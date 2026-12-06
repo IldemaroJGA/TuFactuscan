@@ -4,7 +4,7 @@
 | --- | --- |
 | Proyecto | TuFactuScan, Proyecto Final DAM |
 | Autor | Ildemaro Gotera |
-| Última actualización | 14/11/2026 |
+| Última actualización | 06/12/2026 |
 
 ## Resumen
 
@@ -13,8 +13,10 @@
 | Fase 1 | Base de datos MySQL | 6 | 6 | Superada |
 | Fase 2 · Bloque 1 | Arranque del backend y conexión a la base de datos | 3 | 3 | Superada |
 | Fase 2 · Bloque 2 | Seguridad: login, JWT, roles y aislamiento | 11 | 11 | Superada |
-| **Total** | | **58** | **58** | **Superadas** |
-| Fase 2 · Bloque 3 | Endpoints: proveedores, documentos, vinculación y usuarios | 38 | 38 | Superada |
+| Fase 2 · Bloque 3 | Endpoints: proveedores, documentos, vinculación y usuarios | 40 | 40 | Superada |
+| Fase 3 · Registro | Registro de clientes y reglas del NIF | 19 | 19 | Superada |
+| Fase 3 · App Android | Pruebas manuales de la app (A1, A2, A3.1) | 22 | 3 | En curso |
+| **Total** | | **101** | **82** | **19 pendientes (app)** |
 
 ## Entorno de pruebas
 
@@ -61,6 +63,8 @@
 
 **Cómo se ejecuta:** `powershell -ExecutionPolicy Bypass -File pruebas\prueba-seguridad.ps1`, desde `backend`.
 
+**Resultado de la ejecución:** 11 OK, 0 FALLOS. Repetida el 06/12/2026 como prueba de regresión tras el registro de clientes: 11 OK, 0 FALLOS. Evidencia: `capturas/F2-B2-prueba-seguridad.png`.
+
 | Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
 | B2-01 | `GET /api/estado` sin token | 200 (ruta pública) | 200 | 14/11/2026 | Superada |
@@ -81,7 +85,7 @@
 
 **Cómo se ejecuta:** `powershell -ExecutionPolicy Bypass -File pruebas\prueba-bloque3.ps1`, desde `backend`.
 
-**Resultado de la ejecución:** 38 OK, 0 FALLOS (14/11/2026). Evidencia: `capturas/F2-B3-prueba-endpoints.png`.
+**Resultado de la ejecución:** 38 OK, 0 FALLOS (14/11/2026). Repetida el 06/12/2026 con las 2 pruebas nuevas de las reglas del NIF (B3-39 y B3-40): 40 OK, 0 FALLOS. Evidencia: `capturas/F2-B3-prueba-endpoints(1).png` y `capturas/F2-B3-prueba-endpoints(2).png`.
 
 ### Proveedores
 
@@ -89,13 +93,15 @@
 | --- | --- | --- | --- | --- | --- |
 | B3-01 | Login de los tres usuarios de prueba | Tres tokens | Coincide | 14/11/2026 | Superada |
 | B3-02 | Listar los proveedores del taller | 3 proveedores | Coincide | 14/11/2026 | Superada |
-| B3-03 | Buscar un proveedor por NIF (A11111111) | Recambios Norte (id 1) | Coincide | 14/11/2026 | Superada |
+| B3-03 | Buscar un proveedor por NIF (A11111119; antes A11111111, ver INC-08) | Recambios Norte (id 1) | Coincide | 14/11/2026 | Superada |
 | B3-04 | Crear un proveedor con un NIF repetido | 409 | Coincide | 14/11/2026 | Superada |
 | B3-05 | Crear un proveedor con un NIF mal formado | 400 | Coincide | 14/11/2026 | Superada |
 | B3-06 | El empleado crea un proveedor | 201 | Coincide | 14/11/2026 | Superada |
 | B3-07 | El empleado borra un proveedor | 403 | Coincide | 14/11/2026 | Superada |
 | B3-08 | El admin borra un proveedor | 204 | Coincide | 14/11/2026 | Superada |
 | B3-09 | La frutería consulta un proveedor del taller | 404 | Coincide | 14/11/2026 | Superada |
+| B3-39 | Crear un proveedor con un NIF de control incorrecto (B12345678) | 400 | Coincide | 06/12/2026 | Superada |
+| B3-40 | Crear un proveedor con el NIF de la propia empresa (B12345674) | 400 | Coincide | 06/12/2026 | Superada |
 
 ### Documentos: listado y filtros
 
@@ -153,6 +159,96 @@
 
 ---
 
+## Fase 3 · Registro de clientes
+
+**Cómo se ejecuta:** con el backend arrancado, desde la carpeta `backend`:
+`powershell -ExecutionPolicy Bypass -File pruebas\prueba-registro.ps1`
+Cada ejecución registra una empresa con un NIF y un correo al azar, así que se puede repetir.
+Las decisiones y reglas están en `docs/fase3/registro-clientes.md`.
+
+**Resultado de la ejecución:** 19 OK, 0 FALLOS (06/12/2026). Evidencia: `capturas/F3-registro-clientes.png`.
+
+### Registro correcto
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| REG-01 | Registro con todos los datos correctos | 201 con token | Coincide | 06/12/2026 | Superada |
+| REG-02 | El usuario creado es ADMIN | rol = ADMIN | Coincide | 06/12/2026 | Superada |
+| REG-03 | La respuesta incluye el NIF de la empresa | empresaNif = NIF enviado | Coincide | 06/12/2026 | Superada |
+| REG-04 | `/auth/me` devuelve apellidos y nombre comercial | Coinciden | Coincide | 06/12/2026 | Superada |
+| REG-05 | Iniciar sesión con la cuenta nueva | Token | Coincide | 06/12/2026 | Superada |
+| REG-06 | El login del taller incluye su NIF | B12345674 | Coincide | 06/12/2026 | Superada |
+
+### Reglas de negocio
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| REG-07 | Registrar otra vez el mismo NIF | 409 | Coincide | 06/12/2026 | Superada |
+| REG-08 | Registrar un correo ya usado | 409 | Coincide | 06/12/2026 | Superada |
+| REG-09 | NIF con dígito de control incorrecto | 400 | Coincide | 06/12/2026 | Superada |
+| REG-10 | Contraseñas distintas | 400 | Coincide | 06/12/2026 | Superada |
+| REG-11 | Contraseña sin números | 400 | Coincide | 06/12/2026 | Superada |
+| REG-12 | Sin aceptar la política de privacidad | 400 | Coincide | 06/12/2026 | Superada |
+| REG-13 | Código postal inexistente (99999) | 400 | Coincide | 06/12/2026 | Superada |
+| REG-14 | Teléfono no válido | 400 | Coincide | 06/12/2026 | Superada |
+| REG-15 | Falta la razón social | 400 | Coincide | 06/12/2026 | Superada |
+| REG-16 | Ningún intento fallido crea la cuenta | El login falla | Coincide | 06/12/2026 | Superada |
+
+### Aislamiento de la empresa nueva
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| REG-17 | La empresa nueva lista sus documentos | 0 documentos | Coincide | 06/12/2026 | Superada |
+| REG-18 | Consulta un proveedor del taller | 404 | Coincide | 06/12/2026 | Superada |
+| REG-19 | Se da de alta como su propio proveedor | 400 | Coincide | 06/12/2026 | Superada |
+
+## Fase 3 · App Android (pruebas manuales)
+
+**Cómo se ejecuta:** a mano en el emulador o en una tablet, con MySQL (Docker) y el backend arrancados y
+`android\adb-reverse.bat` ejecutado. En Android Studio, configuración **app** y botón **Run**.
+Usuarios de prueba: ver `backend/README.md`.
+**Evidencias:** una captura del emulador por prueba superada, con el formato `F3-A<bloque>-<descripción>.png`
+(por ejemplo, `F3-A1-listado-tablet.png`).
+
+### Bloque A1 · Inicio de sesión y listado
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| APP-01 | Iniciar sesión con admin@tallergotera.es | Se abre el listado con los 5 documentos del taller | Coincide | 05/12/2026 | Superada |
+| APP-02 | Nombres con tildes en el listado (tras INC-07) | «Neumáticos Express S.L.», «Lubricantes Ibéricos S.L.» | Coincide | 05/12/2026 | Superada |
+| APP-03 | Iniciar sesión con un correo no registrado | Mensaje de credenciales incorrectas | | | Pendiente |
+| APP-04 | Iniciar sesión con contraseña incorrecta | Mensaje de credenciales incorrectas | | | Pendiente |
+| APP-05 | Filtros Facturas, Albaranes y Pendientes | La lista muestra solo los documentos de ese filtro | | | Pendiente |
+| APP-06 | Buscar por número de documento | La lista se reduce a las coincidencias | | | Pendiente |
+| APP-07 | Cerrar sesión con el icono de salida | Vuelve a la pantalla de inicio de sesión | | | Pendiente |
+| APP-08 | Diseño en tablet | Lista a la izquierda y detalle a la derecha | | | Pendiente |
+| APP-09 | Diseño en móvil | Filtros desplazables en horizontal; nada cortado | | | Pendiente |
+| APP-10 | Backend detenido | Mensaje «No se puede conectar con el servidor» y botón Reintentar | | | Pendiente |
+
+### Bloque A2 · Detalle del documento y cambio de estado
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| APP-11 | Abrir la factura F-2026-0153 | Líneas, importes (total 605,00 €) y albaranes vinculados | | | Pendiente |
+| APP-12 | Abrir el albarán A-8841 | Indica que está incluido en la factura F-2026-0153 | | | Pendiente |
+| APP-13 | Admin cambia NE-00321 a Pagado y pulsa Cancelar | El estado no cambia | | | Pendiente |
+| APP-14 | Admin cambia NE-00321 a Pagado y pulsa Confirmar | Cambia en el detalle y en el listado | | | Pendiente |
+| APP-15 | Abrir un documento como empleado | No aparece el selector de estado | | | Pendiente |
+| APP-16 | Móvil: flecha y botón «atrás» en el detalle | Vuelven al listado sin cerrar la app | | | Pendiente |
+
+### Bloque A3.1 · Escáner, OCR y revisión
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| APP-17 | Subir una factura en PDF | El OCR lee las etiquetas y rellena el formulario de revisión | Coincide | 06/12/2026 | Superada |
+| APP-18 | Escanear con la cámara o importar de la galería | Se abre la revisión con los datos leídos (requiere Google Play en el emulador) | | | Pendiente |
+| APP-19 | NIF de un proveedor existente y de uno desconocido | «✓ nombre del proveedor» y «Proveedor nuevo», respectivamente | | | Pendiente |
+| APP-20 | Guardar con la fecha vacía o un total no numérico | Los campos se marcan en rojo con su mensaje | | | Pendiente |
+| APP-21 | Cambiar un importe para que base + IVA no sume el total | Aviso «Base + IVA no coincide con el total» (no bloquea) | | | Pendiente |
+| APP-22 | Pulsar la X o «atrás» durante la revisión | Pide confirmación antes de descartar | | | Pendiente |
+
+---
+
 ## Incidencias
 
 Problemas encontrados durante las pruebas y cómo se resolvieron.
@@ -166,3 +262,4 @@ Problemas encontrados durante las pruebas y cómo se resolvieron.
 | INC-05 | 14/11/2026 | 2 · B3 | Error de compilación «cannot find symbol» | `PropertyReferenceException` cambió de paquete en Spring Data 4 | Se reconoce la excepción por su nombre en el manejador global de errores |
 | INC-06 | 05/12/2026 | 3 · A1 | La app no conectaba con el backend: *timeout* a `10.0.2.2:8080` | La red virtual del emulador no llegaba al puerto 8080 del PC (muy probablemente lo bloqueaba el Firewall de Windows) | Túnel de ADB: `adb reverse tcp:8080 tcp:8080` (script `android/adb-reverse.bat`) y `API_URL = http://localhost:8080/` en desarrollo |
 | INC-07 | 05/12/2026 | 3 · A1 | Tildes mal en la app («NeumÃ¡ticos») | El cliente MySQL que ejecuta los scripts al crear el contenedor usa latin1 por defecto, y los datos de prueba se guardaron mal codificados. Probable causa real de INC-04 | `SET NAMES utf8mb4;` al principio de `01_schema.sql` y `02_datos_prueba.sql`, y recrear la base de datos (`docker compose down -v` + `up -d`) |
+| INC-08 | 06/12/2026 | 3 · Registro | El OCR descartaba los NIF de los datos de prueba (B12345678, A11111111…) | Se habían inventado sin calcular la letra o el dígito de control, y el OCR y el registro comprueban ese control | NIF de prueba corregidos en `02_datos_prueba.sql` (B12345674, A11111119, B22222228, B33333337, B44444446) y en `DatosIniciales`; los scripts generan CIF válidos con `NuevoCif` |

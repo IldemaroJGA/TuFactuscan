@@ -22,8 +22,13 @@ public class Empresa {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Razón social (nombre legal de la empresa o del autónomo). */
     @Column(nullable = false, length = 150)
     private String nombre;
+
+    /** Nombre por el que se conoce a la empresa (opcional). Si existe, la app lo muestra en lugar de la razón social. */
+    @Column(name = "nombre_comercial", length = 150)
+    private String nombreComercial;
 
     /** NIF/CIF de la empresa; único en todo el sistema. */
     @Column(nullable = false, length = 15, unique = true)
@@ -35,8 +40,18 @@ public class Empresa {
     @Column(length = 20)
     private String telefono;
 
+    /** Calle y número del domicilio fiscal. */
     @Column(length = 255)
     private String direccion;
+
+    @Column(name = "codigo_postal", length = 5)
+    private String codigoPostal;
+
+    @Column(length = 100)
+    private String municipio;
+
+    @Column(length = 100)
+    private String provincia;
 
     @Column(name = "creado_en", nullable = false, updatable = false)
     private LocalDateTime creadoEn;
@@ -75,6 +90,18 @@ public class Empresa {
 
     public String getDireccion() { return direccion; }
     public void setDireccion(String direccion) { this.direccion = direccion; }
+
+    public String getNombreComercial() { return nombreComercial; }
+    public void setNombreComercial(String nombreComercial) { this.nombreComercial = nombreComercial; }
+
+    public String getCodigoPostal() { return codigoPostal; }
+    public void setCodigoPostal(String codigoPostal) { this.codigoPostal = codigoPostal; }
+
+    public String getMunicipio() { return municipio; }
+    public void setMunicipio(String municipio) { this.municipio = municipio; }
+
+    public String getProvincia() { return provincia; }
+    public void setProvincia(String provincia) { this.provincia = provincia; }
 
     public LocalDateTime getCreadoEn() { return creadoEn; }
 }

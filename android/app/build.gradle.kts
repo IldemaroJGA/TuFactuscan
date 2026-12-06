@@ -62,6 +62,8 @@ dependencies {
     implementation(libs.retrofit.converter.gson)                // JSON <-> objetos Kotlin
     implementation(libs.okhttp.logging)                         // ver las peticiones en Logcat
     implementation(libs.androidx.compose.material.icons.core)   // iconos Material (p. ej. cerrar sesión)
+    implementation(libs.mlkit.document.scanner)                 // escáner de documentos de Google (recorta y endereza)
+    implementation(libs.mlkit.text.recognition)                 // OCR en el propio dispositivo, sin enviar la imagen
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

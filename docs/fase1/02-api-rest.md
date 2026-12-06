@@ -25,8 +25,11 @@ Rol: **Todos** = administrador y empleado; **Admin** = solo administrador; **Pro
 
 | Método | Ruta | Rol | Descripción |
 | --- | --- | --- | --- |
+| POST | `/api/auth/registro` | Público | Alta de un cliente: crea su empresa y su usuario ADMIN y devuelve lo mismo que el login (201). Campos y reglas en `docs/fase3/registro-clientes.md` |
 | POST | `/api/auth/login` | Público | Recibe `email` y `password`; devuelve `token`, caducidad y datos del usuario |
-| GET | `/api/auth/me` | Todos | Datos del usuario y de su empresa |
+| GET | `/api/auth/me` | Todos | Datos del usuario y de su empresa (incluye `empresaNif`, que la app usa en el OCR) |
+
+Errores del registro: **400** si un dato no es válido (el campo va en `campos`, p. ej. `{"nif": "El NIF/DNI no es válido..."}`) y **409** si el NIF o el correo ya están registrados.
 
 ### Usuarios
 

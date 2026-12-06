@@ -10,15 +10,19 @@ SET NAMES utf8mb4;
 
 USE tufactuscan;
 
-INSERT INTO empresa (id, nombre, nif, email, telefono, direccion) VALUES
-  (1, 'Taller Mecánico Gotera S.L.', 'B12345678', 'admin@tallergotera.es', '600111222', 'C/ Mayor 10, Madrid'),
-  (2, 'Frutería La Huerta',           '12345678Z', 'lahuerta@email.es',    '600333444', 'Av. del Mercado 5, Getafe');
+-- Los NIF de prueba tienen la letra o el dígito de control correctos: la app
+-- los comprueba al registrar empresas y al leer facturas con el OCR.
+INSERT INTO empresa (id, nombre, nombre_comercial, nif, email, telefono, direccion, codigo_postal, municipio, provincia) VALUES
+  (1, 'Taller Mecánico Gotera S.L.', 'Taller Gotera', 'B12345674', 'admin@tallergotera.es', '600111222',
+      'C/ Mayor 10', '28013', 'Madrid', 'Madrid'),
+  (2, 'Frutería La Huerta',           NULL,           '12345678Z', 'lahuerta@email.es',    '600333444',
+      'Av. del Mercado 5', '28901', 'Getafe', 'Madrid');
 
 INSERT INTO proveedor (id, empresa_id, nombre, nif, email, telefono) VALUES
-  (1, 1, 'Recambios Norte S.A.',        'A11111111', 'pedidos@recambiosnorte.es', '911000001'),
-  (2, 1, 'Lubricantes Ibéricos S.L.',   'B22222222', 'ventas@lubricantes.es',     '911000002'),
-  (3, 1, 'Neumáticos Express S.L.',     'B33333333', NULL,                        '911000003'),
-  (4, 2, 'Mercamadrid Distribución',    'B44444444', 'info@mercadist.es',         '911000004');
+  (1, 1, 'Recambios Norte S.A.',        'A11111119', 'pedidos@recambiosnorte.es', '911000001'),
+  (2, 1, 'Lubricantes Ibéricos S.L.',   'B22222228', 'ventas@lubricantes.es',     '911000002'),
+  (3, 1, 'Neumáticos Express S.L.',     'B33333337', NULL,                        '911000003'),
+  (4, 2, 'Mercamadrid Distribución',    'B44444446', 'info@mercadist.es',         '911000004');
 
 -- Factura de Recambios Norte que agrupa dos albaranes
 INSERT INTO documento (id, uuid, empresa_id, proveedor_id, tipo, numero, fecha_emision,

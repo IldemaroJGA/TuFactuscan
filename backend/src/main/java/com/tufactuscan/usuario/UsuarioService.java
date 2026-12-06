@@ -59,10 +59,11 @@ public class UsuarioService {
         }
         Usuario usuario = new Usuario(empresas.getReferenceById(empresaId), datos.nombre().trim(), email,
                 passwordEncoder.encode(datos.password()), datos.rol());
+        usuario.setApellidos(textoOpcional(datos.apellidos()));
         return UsuarioResponse.desde(usuarios.save(usuario));
     }
 
-    /** Edita nombre, rol y estado activo de un usuario de la empresa. */
+    /** Edita nombre, apellidos, rol y estado activo de un usuario de la empresa. */
     @Transactional
     public UsuarioResponse actualizar(Long id, UsuarioEditarRequest datos) {
         UsuarioActual actual = UsuarioActual.obtener();
@@ -73,6 +74,7 @@ public class UsuarioService {
             throw new ConflictoException("No puedes quitarte el rol de administrador ni desactivarte a ti mismo");
         }
         usuario.setNombre(datos.nombre().trim());
+        usuario.setApellidos(textoOpcional(datos.apellidos()));
         usuario.setRol(datos.rol());
         usuario.setActivo(datos.activo());
         return UsuarioResponse.desde(usuario);
@@ -102,6 +104,11 @@ public class UsuarioService {
             throw new ConflictoException("La contraseña actual no es correcta");
         }
         usuario.setPasswordHash(passwordEncoder.encode(datos.passwordNueva()));
+    }
+
+    /** Texto opcional: null si viene vacío, o sin espacios a los lados. */
+    private static String textoOpcional(String texto) {
+        return (texto == null || texto.isBlank()) ? null : texto.trim();
     }
 
     /** Busca un usuario de la empresa o lanza 404 (también si es de otra empresa). */

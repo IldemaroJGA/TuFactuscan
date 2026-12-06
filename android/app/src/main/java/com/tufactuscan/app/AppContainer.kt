@@ -4,6 +4,7 @@ import android.content.Context
 import com.tufactuscan.app.data.remote.ApiFactory
 import com.tufactuscan.app.data.repositorio.AuthRepository
 import com.tufactuscan.app.data.repositorio.DocumentoRepository
+import com.tufactuscan.app.data.repositorio.ProveedorRepository
 import com.tufactuscan.app.data.sesion.SesionRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -22,10 +23,14 @@ class AppContainer(context: Context) {
     /** Ámbito de corrutinas que vive mientras la app está abierta. */
     private val ambitoApp = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** Contexto de la aplicación (no de una pantalla): lo necesitan el OCR y la lectura de imágenes y PDF. */
+    val contexto: Context = context.applicationContext
+
     val sesiones = SesionRepository(context, ambitoApp)
 
     private val api = ApiFactory.crear { sesiones.tokenActual }
 
     val authRepository = AuthRepository(api, sesiones)
     val documentoRepository = DocumentoRepository(api)
+    val proveedorRepository = ProveedorRepository(api)
 }

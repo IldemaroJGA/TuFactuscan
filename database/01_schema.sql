@@ -25,17 +25,25 @@ USE tufactuscan;
 
 -- ---------------------------------------------------------------------
 -- EMPRESA: cada cliente de TuFactuScan (autónomo o pyme)
+--   Se crea al registrarse (POST /api/auth/registro). Su NIF es el que
+--   aparece como "cliente" en las facturas que recibe.
 -- ---------------------------------------------------------------------
 CREATE TABLE empresa (
-  id            BIGINT        NOT NULL AUTO_INCREMENT,
-  nombre        VARCHAR(150)  NOT NULL,
-  nif           VARCHAR(15)   NOT NULL,
-  email         VARCHAR(150)  NULL,
-  telefono      VARCHAR(20)   NULL,
-  direccion     VARCHAR(255)  NULL,
-  creado_en     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  id                BIGINT        NOT NULL AUTO_INCREMENT,
+  nombre            VARCHAR(150)  NOT NULL,           -- razón social
+  nombre_comercial  VARCHAR(150)  NULL,               -- nombre por el que se la conoce (opcional)
+  nif               VARCHAR(15)   NOT NULL,
+  email             VARCHAR(150)  NULL,
+  telefono          VARCHAR(20)   NULL,
+  direccion         VARCHAR(255)  NULL,               -- calle y número
+  codigo_postal     CHAR(5)       NULL,
+  municipio         VARCHAR(100)  NULL,
+  provincia         VARCHAR(100)  NULL,
+  creado_en         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT pk_empresa     PRIMARY KEY (id),
-  CONSTRAINT uq_empresa_nif UNIQUE (nif)
+  CONSTRAINT uq_empresa_nif UNIQUE (nif),
+  -- Códigos postales de España: 01000 a 52999
+  CONSTRAINT ck_empresa_cp  CHECK (codigo_postal IS NULL OR codigo_postal REGEXP '^(0[1-9]|[1-4][0-9]|5[0-2])[0-9]{3}$')
 ) ENGINE = InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -47,12 +55,16 @@ CREATE TABLE usuario (
   id             BIGINT        NOT NULL AUTO_INCREMENT,
   empresa_id     BIGINT        NOT NULL,
   nombre         VARCHAR(100)  NOT NULL,
+  apellidos      VARCHAR(150)  NULL,                -- obligatorios en el registro; opcionales en empleados
   email          VARCHAR(150)  NOT NULL,
   password_hash  VARCHAR(100)  NOT NULL,           -- hash BCrypt, nunca la contraseña
   rol            ENUM('ADMIN','EMPLEADO') NOT NULL DEFAULT 'EMPLEADO',
   activo         BOOLEAN       NOT NULL DEFAULT TRUE,
   creado_en      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   ultimo_acceso  DATETIME      NULL,
+  -- RGPD: prueba del consentimiento (cuándo aceptó y qué versión de la política de privacidad)
+  privacidad_aceptada_en  DATETIME     NULL,
+  privacidad_version      VARCHAR(10)  NULL,
   CONSTRAINT pk_usuario         PRIMARY KEY (id),
   CONSTRAINT uq_usuario_email   UNIQUE (email),
   CONSTRAINT fk_usuario_empresa FOREIGN KEY (empresa_id)

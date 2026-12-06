@@ -15,4 +15,7 @@ public interface EmpresaRepository extends JpaRepository<Empresa, Long> {
 
     /** Busca una empresa por su NIF (Spring crea la consulta a partir del nombre del método). */
     Optional<Empresa> findByNif(String nif);
+
+    /** Indica si ya hay una empresa registrada con ese NIF (registro: una empresa por NIF). */
+    boolean existsByNif(String nif);
 }

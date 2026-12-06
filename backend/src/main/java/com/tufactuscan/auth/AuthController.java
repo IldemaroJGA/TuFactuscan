@@ -2,14 +2,17 @@ package com.tufactuscan.auth;
 
 import com.tufactuscan.auth.dto.LoginRequest;
 import com.tufactuscan.auth.dto.LoginResponse;
+import com.tufactuscan.auth.dto.RegistroRequest;
 import com.tufactuscan.usuario.dto.UsuarioResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 /**
  * Endpoints de autenticación.
  *
  * <ul>
+ *   <li>{@code POST /api/auth/registro} (público): alta de un cliente (empresa + ADMIN); devuelve el token.</li>
  *   <li>{@code POST /api/auth/login} (público): devuelve el token.</li>
  *   <li>{@code GET /api/auth/me} (con token): datos del usuario y su empresa.</li>
  * </ul>
@@ -26,6 +29,13 @@ public class AuthController {
 
     public AuthController(AuthService authService) {
         this.authService = authService;
+    }
+
+    /** Registra un cliente nuevo (201 Created) y deja la sesión iniciada. */
+    @PostMapping("/registro")
+    @ResponseStatus(HttpStatus.CREATED)
+    public LoginResponse registrar(@Valid @RequestBody RegistroRequest datos) {
+        return authService.registrar(datos);
     }
 
     /** Inicia sesión con email y contraseña. */

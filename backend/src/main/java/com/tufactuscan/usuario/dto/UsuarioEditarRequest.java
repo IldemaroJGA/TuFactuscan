@@ -17,6 +17,10 @@ public record UsuarioEditarRequest(
         @Size(max = 100)
         String nombre,
 
+        /** Opcional para los empleados (en el registro del ADMIN es obligatorio). */
+        @Size(max = 150, message = "Los apellidos no pueden superar los 150 caracteres")
+        String apellidos,
+
         @NotNull(message = "El rol es obligatorio (ADMIN o EMPLEADO)")
         Rol rol,
 
