@@ -15,8 +15,8 @@
 | Fase 2 · Bloque 2 | Seguridad: login, JWT, roles y aislamiento | 11 | 11 | Superada |
 | Fase 2 · Bloque 3 | Endpoints: proveedores, documentos, vinculación y usuarios | 40 | 40 | Superada |
 | Fase 3 · Registro | Registro de clientes y reglas del NIF | 19 | 19 | Superada |
-| Fase 3 · App Android | Pruebas manuales de la app (A1, A2, A3.1) | 22 | 3 | En curso |
-| **Total** | | **101** | **82** | **19 pendientes (app)** |
+| Fase 3 · App Android | Pruebas manuales de la app (A1, A2, A3.1) | 22 | 22 | Superada |
+| **Total** | | **101** | **101** | **Superadas** |
 
 ## Entorno de pruebas
 
@@ -28,6 +28,7 @@
 | Spring Boot | 4.1.1 |
 | IDE | IntelliJ IDEA Community |
 | Cliente de pruebas | Windows PowerShell (`Invoke-RestMethod`) |
+| Emulador Android | Pixel 7 (móvil) y Pixel Tablet (tablet), imagen «Google Play» x86_64 (API 34/35), 2 GB de RAM. Túnel `adb reverse tcp:8080 tcp:8080` |
 | Datos | `database/02_datos_prueba.sql` y usuarios creados al arrancar (ver `backend/README.md`) |
 
 ---
@@ -85,7 +86,7 @@
 
 **Cómo se ejecuta:** `powershell -ExecutionPolicy Bypass -File pruebas\prueba-bloque3.ps1`, desde `backend`.
 
-**Resultado de la ejecución:** 38 OK, 0 FALLOS (14/11/2026). Repetida el 06/12/2026 con las 2 pruebas nuevas de las reglas del NIF (B3-39 y B3-40): 40 OK, 0 FALLOS. Evidencia: `capturas/F2-B3-prueba-endpoints(1).png` y `capturas/F2-B3-prueba-endpoints(2).png`.
+**Resultado de la ejecución:** 38 OK, 0 FALLOS (14/11/2026). Repetida el 06/12/2026 con las 2 pruebas nuevas de las reglas del NIF (B3-39 y B3-40): 40 OK, 0 FALLOS. Evidencia: `capturas/F2-B3-prueba-endpoints-1.png` y `capturas/F2-B3-prueba-endpoints-2.png`.
 
 ### Proveedores
 
@@ -210,42 +211,66 @@ Usuarios de prueba: ver `backend/README.md`.
 **Evidencias:** una captura del emulador por prueba superada, con el formato `F3-A<bloque>-<descripción>.png`
 (por ejemplo, `F3-A1-listado-tablet.png`).
 
+**Evidencias (06/12/2026, emuladores Pixel 7 y Pixel Tablet):**
+
+| Captura | Qué muestra | Pruebas |
+| --- | --- | --- |
+| `capturas/F3-A1-login.png` | Pantalla de inicio de sesión | APP-01 |
+| `capturas/F3-A1-listado-documentos.png` | Listado con el filtro «Todos» (5 documentos del taller, con tildes) | APP-01, APP-02 |
+| `capturas/F3-A1-filtro-facturas.png` | Filtro «Facturas» (3 documentos) | APP-05 |
+| `capturas/F3-A1-tablet-horizontal.png` | Tablet en horizontal: lista a la izquierda y detalle del albarán A-8902 a la derecha, con la tabla de líneas completa | APP-08 |
+| `capturas/F3-A1-tablet-vertical.png` | Tablet en vertical: dos columnas; el detalle usa su diseño compacto | APP-08 |
+| `capturas/F3-A1-movil-horizontal.png` | Móvil en horizontal: se aplica el diseño de dos columnas (lista y detalle) y la lista queda apretada. El botón redondo «☰» es del sistema del móvil, no de la app | APP-09, MEJ-02 |
+| `capturas/F3-A3-menu-escanear-filtro-pendientes.png` | Menú «Escanear» (Escanear documento / Subir PDF) y filtro «Pendientes» | APP-05, APP-17 |
+| `capturas/F3-A2-detalle-documento.png` | Detalle de NE-00321 con su selector de estado (admin) | APP-13, APP-14 |
+| `capturas/F3-A2-confirmar-estado.png` | Diálogo «Cambiar estado» (Pendiente → Revisado) | APP-14 |
+| `capturas/F3-A3-revision-pdf-1.png` | Revisión de la factura ficticia: documento, tipo y proveedor «✓ Recambios Norte S.A.» | APP-17, APP-19 |
+| `capturas/F3-A3-revision-pdf-2.png` | Revisión: número, fecha e importes leídos (379,20 + 79,63 = 458,83) | APP-17 |
+| `capturas/F3-A3-descartar-documento.png` | Diálogo «Descartar documento» | APP-22 |
+
 ### Bloque A1 · Inicio de sesión y listado
 
 | Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
 | APP-01 | Iniciar sesión con admin@tallergotera.es | Se abre el listado con los 5 documentos del taller | Coincide | 05/12/2026 | Superada |
 | APP-02 | Nombres con tildes en el listado (tras INC-07) | «Neumáticos Express S.L.», «Lubricantes Ibéricos S.L.» | Coincide | 05/12/2026 | Superada |
-| APP-03 | Iniciar sesión con un correo no registrado | Mensaje de credenciales incorrectas | | | Pendiente |
-| APP-04 | Iniciar sesión con contraseña incorrecta | Mensaje de credenciales incorrectas | | | Pendiente |
-| APP-05 | Filtros Facturas, Albaranes y Pendientes | La lista muestra solo los documentos de ese filtro | | | Pendiente |
-| APP-06 | Buscar por número de documento | La lista se reduce a las coincidencias | | | Pendiente |
-| APP-07 | Cerrar sesión con el icono de salida | Vuelve a la pantalla de inicio de sesión | | | Pendiente |
-| APP-08 | Diseño en tablet | Lista a la izquierda y detalle a la derecha | | | Pendiente |
-| APP-09 | Diseño en móvil | Filtros desplazables en horizontal; nada cortado | | | Pendiente |
-| APP-10 | Backend detenido | Mensaje «No se puede conectar con el servidor» y botón Reintentar | | | Pendiente |
+| APP-03 | Iniciar sesión con un correo no registrado | Mensaje de credenciales incorrectas | Coincide | 06/12/2026 | Superada |
+| APP-04 | Iniciar sesión con contraseña incorrecta | Mensaje de credenciales incorrectas | Coincide | 06/12/2026 | Superada |
+| APP-05 | Filtros Facturas, Albaranes y Pendientes | La lista muestra solo los documentos de ese filtro | Coincide | 06/12/2026 | Superada |
+| APP-06 | Buscar por número de documento | La lista se reduce a las coincidencias | Coincide | 06/12/2026 | Superada |
+| APP-07 | Cerrar sesión con el icono de salida | Vuelve a la pantalla de inicio de sesión | Coincide | 06/12/2026 | Superada |
+| APP-08 | Diseño en tablet | Lista a la izquierda y detalle a la derecha | Coincide en horizontal y en vertical (Pixel Tablet). En vertical el panel de detalle pasa a su diseño compacto (líneas en dos renglones) | 06/12/2026 | Superada |
+| APP-09 | Diseño en móvil | Filtros desplazables en horizontal; nada cortado | Coincide. En horizontal se aplica el diseño de tablet y la lista queda apretada (MEJ-02) | 06/12/2026 | Superada |
+| APP-10 | Backend detenido | Mensaje «No se puede conectar con el servidor» y botón Reintentar | Coincide | 06/12/2026 | Superada |
 
 ### Bloque A2 · Detalle del documento y cambio de estado
 
 | Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
-| APP-11 | Abrir la factura F-2026-0153 | Líneas, importes (total 605,00 €) y albaranes vinculados | | | Pendiente |
-| APP-12 | Abrir el albarán A-8841 | Indica que está incluido en la factura F-2026-0153 | | | Pendiente |
-| APP-13 | Admin cambia NE-00321 a Pagado y pulsa Cancelar | El estado no cambia | | | Pendiente |
-| APP-14 | Admin cambia NE-00321 a Pagado y pulsa Confirmar | Cambia en el detalle y en el listado | | | Pendiente |
-| APP-15 | Abrir un documento como empleado | No aparece el selector de estado | | | Pendiente |
-| APP-16 | Móvil: flecha y botón «atrás» en el detalle | Vuelven al listado sin cerrar la app | | | Pendiente |
+| APP-11 | Abrir la factura F-2026-0153 | Líneas, importes (total 605,00 €) y albaranes vinculados | Coincide | 06/12/2026 | Superada |
+| APP-12 | Abrir el albarán A-8841 | Indica que está incluido en la factura F-2026-0153 | Coincide | 06/12/2026 | Superada |
+| APP-13 | Admin cambia NE-00321 a Pagado y pulsa Cancelar | El estado no cambia | Coincide | 06/12/2026 | Superada |
+| APP-14 | Admin cambia NE-00321 a Pagado y pulsa Confirmar | Cambia en el detalle y en el listado | Coincide | 06/12/2026 | Superada |
+| APP-15 | Abrir un documento como empleado | No aparece el selector de estado | Coincide | 06/12/2026 | Superada |
+| APP-16 | Móvil: flecha y botón «atrás» en el detalle | Vuelven al listado sin cerrar la app | Coincide | 06/12/2026 | Superada |
 
 ### Bloque A3.1 · Escáner, OCR y revisión
 
 | Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
 | --- | --- | --- | --- | --- | --- |
 | APP-17 | Subir una factura en PDF | El OCR lee las etiquetas y rellena el formulario de revisión | Coincide | 06/12/2026 | Superada |
-| APP-18 | Escanear con la cámara o importar de la galería | Se abre la revisión con los datos leídos (requiere Google Play en el emulador) | | | Pendiente |
-| APP-19 | NIF de un proveedor existente y de uno desconocido | «✓ nombre del proveedor» y «Proveedor nuevo», respectivamente | | | Pendiente |
-| APP-20 | Guardar con la fecha vacía o un total no numérico | Los campos se marcan en rojo con su mensaje | | | Pendiente |
-| APP-21 | Cambiar un importe para que base + IVA no sume el total | Aviso «Base + IVA no coincide con el total» (no bloquea) | | | Pendiente |
-| APP-22 | Pulsar la X o «atrás» durante la revisión | Pide confirmación antes de descartar | | | Pendiente |
+| APP-18 | Escanear con la cámara o importar de la galería | Se abre la revisión con los datos leídos (requiere Google Play en el emulador) | Coincide | 06/12/2026 | Superada |
+| APP-19 | NIF de un proveedor existente y de uno desconocido | «✓ nombre del proveedor» y «Proveedor nuevo», respectivamente | Coincide: con A11111119 sale «✓ Recambios Norte S.A.» (y la ficha del NIF del cliente, B12345674); con un NIF desconocido sale «Proveedor nuevo» y el campo de nombre | 06/12/2026 | Superada |
+| APP-20 | Guardar con la fecha vacía o un total no numérico | Los campos se marcan en rojo con su mensaje | Coincide | 06/12/2026 | Superada |
+| APP-21 | Cambiar un importe para que base + IVA no sume el total | Aviso «Base + IVA no coincide con el total» (no bloquea) | Coincide | 06/12/2026 | Superada |
+| APP-22 | Pulsar la X o «atrás» durante la revisión | Pide confirmación antes de descartar | Coincide | 06/12/2026 | Superada |
+
+### Observaciones y mejoras detectadas en las pruebas
+
+| Id | Fecha | Prueba | Observación | Propuesta | Estado |
+| --- | --- | --- | --- | --- | --- |
+| MEJ-01 | 06/12/2026 | APP-19 | En la tarjeta «Proveedor» de la revisión solo se ven el NIF y el nombre del proveedor; falta la información relevante (ver `capturas/F3-A3-revision-pdf-1.png`) | Mostrar nombre, dirección, teléfono y correo del proveedor encontrado; si es nuevo, los datos leídos por el OCR para darlo de alta | Pendiente de valorar |
+| MEJ-02 | 06/12/2026 | APP-09 | Con el móvil en horizontal (`capturas/F3-A1-movil-horizontal.png`) el ancho supera 700 dp y se usa el diseño de tablet; la cabecera, el buscador y los filtros ocupan más de la mitad de la altura y solo se ve un documento y medio | Usar dos columnas solo con ancho **y** alto suficientes (window size classes de Android) o compactar la cabecera en pantallas bajas | Pendiente de valorar |
 
 ---
 
@@ -263,3 +288,4 @@ Problemas encontrados durante las pruebas y cómo se resolvieron.
 | INC-06 | 05/12/2026 | 3 · A1 | La app no conectaba con el backend: *timeout* a `10.0.2.2:8080` | La red virtual del emulador no llegaba al puerto 8080 del PC (muy probablemente lo bloqueaba el Firewall de Windows) | Túnel de ADB: `adb reverse tcp:8080 tcp:8080` (script `android/adb-reverse.bat`) y `API_URL = http://localhost:8080/` en desarrollo |
 | INC-07 | 05/12/2026 | 3 · A1 | Tildes mal en la app («NeumÃ¡ticos») | El cliente MySQL que ejecuta los scripts al crear el contenedor usa latin1 por defecto, y los datos de prueba se guardaron mal codificados. Probable causa real de INC-04 | `SET NAMES utf8mb4;` al principio de `01_schema.sql` y `02_datos_prueba.sql`, y recrear la base de datos (`docker compose down -v` + `up -d`) |
 | INC-08 | 06/12/2026 | 3 · Registro | El OCR descartaba los NIF de los datos de prueba (B12345678, A11111111…) | Se habían inventado sin calcular la letra o el dígito de control, y el OCR y el registro comprueban ese control | NIF de prueba corregidos en `02_datos_prueba.sql` (B12345674, A11111119, B22222228, B33333337, B44444446) y en `DatosIniciales`; los scripts generan CIF válidos con `NuevoCif` |
+| INC-09 | 06/12/2026 | 3 · App | La app se quedaba en el logo al arrancar y el Logcat no mostraba el proceso | El emulador anterior estaba colgado y el equipo iba justo de memoria (Android Studio, emulador, IntelliJ, Docker y Chrome a la vez) | Se borró el emulador, se liberó memoria (70 % de uso) y se creó uno nuevo: Pixel 7 con imagen «Google Play» (API 34/35) |
