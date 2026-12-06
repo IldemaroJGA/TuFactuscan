@@ -14,9 +14,10 @@
 | Fase 2 · Bloque 1 | Arranque del backend y conexión a la base de datos | 3 | 3 | Superada |
 | Fase 2 · Bloque 2 | Seguridad: login, JWT, roles y aislamiento | 11 | 11 | Superada |
 | Fase 2 · Bloque 3 | Endpoints: proveedores, documentos, vinculación y usuarios | 40 | 40 | Superada |
+| Fase 2 · Bloque 4 | Ficheros, sincronización sin conexión, Swagger y Docker | 31 | 31 | Superada |
 | Fase 3 · Registro | Registro de clientes y reglas del NIF | 19 | 19 | Superada |
 | Fase 3 · App Android | Pruebas manuales de la app (A1, A2, A3.1) | 22 | 22 | Superada |
-| **Total** | | **101** | **101** | **Superadas** |
+| **Total** | | **132** | **132** | **Superadas** |
 
 ## Entorno de pruebas
 
@@ -160,6 +161,59 @@
 
 ---
 
+## Fase 2 · Bloque 4 · Ficheros y sincronización
+
+**Cómo se ejecuta:** con el backend arrancado, desde la carpeta `backend`:
+`powershell -ExecutionPolicy Bypass -File pruebas\prueba-bloque4.ps1`
+Crea sus propios documentos con uuid al azar y los borra al terminar, así que se puede repetir.
+
+**Resultado de la ejecución:** 26 OK, 0 FALLOS (06/12/2026). Evidencia: `capturas/F2-B4-ficheros-sync.png`.
+Prueba de regresión: `prueba-bloque3.ps1` repetida tras el bloque 4, 40 OK, 0 FALLOS.
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| B4-01 | Login de los tres usuarios de prueba | Tres tokens | Coincide | 06/12/2026 | Superada |
+| B4-02 | Preparación: el empleado crea un documento | 201 | Coincide | 06/12/2026 | Superada |
+| B4-03 | Subir una página JPEG a su documento | 201, página 1 | Coincide | 06/12/2026 | Superada |
+| B4-04 | Subir una segunda página PNG | 201, página 2 | Coincide | 06/12/2026 | Superada |
+| B4-05 | El detalle muestra los ficheros | 2 ficheros | Coincide | 06/12/2026 | Superada |
+| B4-06 | Descargar la página 1 | Mismo tamaño, image/jpeg | Coincide | 06/12/2026 | Superada |
+| B4-07 | Texto con extensión .jpg | 400 (se comprueba el contenido) | Coincide | 06/12/2026 | Superada |
+| B4-08 | Mezclar un PDF con páginas escaneadas | 409 | Coincide | 06/12/2026 | Superada |
+| B4-09 | Fichero de más de 10 MB | 413 | Coincide | 06/12/2026 | Superada |
+| B4-10 | La frutería descarga un fichero del taller | 404 | Coincide | 06/12/2026 | Superada |
+| B4-11 | El empleado adjunta a un documento ajeno | 403 | Coincide | 06/12/2026 | Superada |
+| B4-12 | El admin borra una página | 204 y queda 1 fichero | Coincide | 06/12/2026 | Superada |
+| B4-13 | Descargar un fichero borrado | 404 | Coincide | 06/12/2026 | Superada |
+| B4-14 | Subir un documento escaneado sin conexión | CREADO | Coincide | 06/12/2026 | Superada |
+| B4-15 | Proveedor nuevo leído sin conexión | Dado de alta por su NIF | Coincide | 06/12/2026 | Superada |
+| B4-16 | Reenviar el mismo lote | No duplica el documento | Coincide | 06/12/2026 | Superada |
+| B4-17 | Cambio más reciente en el móvil | ACTUALIZADO | Coincide | 06/12/2026 | Superada |
+| B4-18 | Cambio más antiguo que el del servidor | DESCARTADO (gana el servidor) | Coincide | 06/12/2026 | Superada |
+| B4-19 | Lote con un documento erróneo | Se guarda el bueno; RECHAZADO el malo | Coincide | 06/12/2026 | Superada |
+| B4-20 | El empleado modifica un documento ajeno por sincronización | RECHAZADO | Coincide | 06/12/2026 | Superada |
+| B4-21 | Otra empresa usa un uuid ajeno | RECHAZADO | Coincide | 06/12/2026 | Superada |
+| B4-22 | Primera sincronización de cambios | Todos los documentos y proveedores | Coincide | 06/12/2026 | Superada |
+| B4-23 | Borrar sin conexión un documento ya subido | ELIMINADO | Coincide | 06/12/2026 | Superada |
+| B4-24 | Cambios desde la última sincronización | El borrado llega en «eliminados» | Coincide | 06/12/2026 | Superada |
+| B4-25 | Cambios de la frutería | Solo sus documentos | Coincide | 06/12/2026 | Superada |
+| B4-26 | Fecha «desde» mal escrita | 400 | Coincide | 06/12/2026 | Superada |
+
+### Swagger y Docker (bloque 4, partes C y D)
+
+**Cómo se ejecuta:** a mano. Swagger: abrir `http://localhost:8080/swagger-ui.html`. Docker: ver «Despliegue con Docker» en `backend/README.md`.
+Evidencias de Swagger: `capturas/F2-B4-swagger-1.png` y `capturas/F2-B4-swagger-2.png`.
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| B4-27 | Swagger UI accesible en /swagger-ui.html | Lista de endpoints agrupados por controlador | Coincide: 32 endpoints en 7 controladores y todos los esquemas | 06/12/2026 | Superada |
+| B4-28 | Authorize con un token y probar GET /api/auth/me | 200 con los datos del usuario | Coincide: login 200 desde Swagger, Authorize con el token y /api/auth/me 200 con cabecera Bearer | 06/12/2026 | Superada |
+| B4-29 | `docker compose --profile completo up -d --build` | MySQL y backend en marcha; /api/estado responde | Coincide: imagen construida (62 s), MySQL «healthy» y /api/estado OK con hora de España | 06/12/2026 | Superada |
+| B4-30 | Los cuatro scripts contra el backend en Docker | 11, 40, 19 y 26 OK | Coincide: los cuatro scripts en verde contra el backend en Docker | 06/12/2026 | Superada |
+| B4-31 | Fichero subido tras reiniciar el contenedor del backend | Se sigue descargando (volumen persistente) | Coincide: el fichero subido (300 bytes) se descarga tras `docker compose --profile completo restart backend` | 06/12/2026 | Superada |
+
+---
+
 ## Fase 3 · Registro de clientes
 
 **Cómo se ejecuta:** con el backend arrancado, desde la carpeta `backend`:
@@ -289,3 +343,4 @@ Problemas encontrados durante las pruebas y cómo se resolvieron.
 | INC-07 | 05/12/2026 | 3 · A1 | Tildes mal en la app («NeumÃ¡ticos») | El cliente MySQL que ejecuta los scripts al crear el contenedor usa latin1 por defecto, y los datos de prueba se guardaron mal codificados. Probable causa real de INC-04 | `SET NAMES utf8mb4;` al principio de `01_schema.sql` y `02_datos_prueba.sql`, y recrear la base de datos (`docker compose down -v` + `up -d`) |
 | INC-08 | 06/12/2026 | 3 · Registro | El OCR descartaba los NIF de los datos de prueba (B12345678, A11111111…) | Se habían inventado sin calcular la letra o el dígito de control, y el OCR y el registro comprueban ese control | NIF de prueba corregidos en `02_datos_prueba.sql` (B12345674, A11111119, B22222228, B33333337, B44444446) y en `DatosIniciales`; los scripts generan CIF válidos con `NuevoCif` |
 | INC-09 | 06/12/2026 | 3 · App | La app se quedaba en el logo al arrancar y el Logcat no mostraba el proceso | El emulador anterior estaba colgado y el equipo iba justo de memoria (Android Studio, emulador, IntelliJ, Docker y Chrome a la vez) | Se borró el emulador, se liberó memoria (70 % de uso) y se creó uno nuevo: Pixel 7 con imagen «Google Play» (API 34/35) |
+| INC-10 | 06/12/2026 | 2 · B4 | Al repetir las pruebas sin recrear la base de datos fallaban «el admin solo ve usuarios de su empresa (2)» y los recuentos de documentos del bloque 3 | Las pruebas contaban un número exacto de registros: `prueba-bloque3.ps1` deja un empleado desactivado (los usuarios no se borran) y un documento de prueba de la B4-31 seguía activo. No era un fallo de seguridad: «de otra empresa: 0» | La prueba de seguridad comprueba ahora «al menos 2 y ninguno de otra empresa». Los recuentos del bloque 3 se basan en los datos de prueba iniciales: se ejecutan con la base de datos recién creada o sin documentos de prueba activos |

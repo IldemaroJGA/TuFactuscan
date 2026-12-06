@@ -88,7 +88,9 @@ $r = Llamar "GET" "/usuarios" $tokenAdmin
 $lista = @($r.Body)
 $deOtraEmpresa = @($lista | Where-Object { $_.empresaId -ne $miEmpresa }).Count
 Write-Host "         (usuarios recibidos: $($lista.Count), de otra empresa: $deOtraEmpresa)" -ForegroundColor DarkGray
-Comprobar "El admin del taller solo ve usuarios de su empresa (2)" ($lista.Count -eq 2 -and $deOtraEmpresa -eq 0)
+# Se comprueba lo importante (ninguno de otra empresa), no el número exacto: prueba-bloque3.ps1
+# da de alta un empleado y lo desactiva sin borrarlo, así que el total crece con cada ejecución (INC-10).
+Comprobar "El admin del taller solo ve usuarios de su empresa (al menos 2, ninguno de otra)" ($lista.Count -ge 2 -and $deOtraEmpresa -eq 0)
 
 $tokenHuerta = Login "lahuerta@email.es" "Huerta1234!"
 $r = Llamar "GET" "/usuarios" $tokenHuerta

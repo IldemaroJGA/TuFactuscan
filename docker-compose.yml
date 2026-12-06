@@ -1,5 +1,11 @@
 # TuFactuScan - Servicios del servidor
-# Fase 1: solo la base de datos. En la fase 2 se añade el backend.
+#
+# Uso:
+#   Desarrollo (el backend se ejecuta en IntelliJ):  docker compose up -d
+#     -> solo arranca MySQL.
+#   Despliegue (todo en Docker):  docker compose --profile completo up -d --build
+#     -> arranca MySQL y el backend. Antes, detén el backend de IntelliJ
+#        (los dos usan el puerto 8080) y crea el fichero .env a partir de .env.example.
 services:
   mysql:
     image: mysql:8.4
@@ -16,9 +22,38 @@ services:
       - ./database/02_datos_prueba.sql:/docker-entrypoint-initdb.d/02_datos_prueba.sql:ro
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot_dev_2026"]
+      # Usa la misma contraseña que el contenedor ($$ = la variable se lee dentro del contenedor)
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$$MYSQL_ROOT_PASSWORD"]
       interval: 10s
       retries: 5
 
+  backend:
+    # Solo se arranca con --profile completo (en desarrollo se usa IntelliJ)
+    profiles: ["completo"]
+    build: ./backend
+    image: tufactuscan-backend
+    container_name: tufactuscan-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy     # espera a que MySQL esté listo
+    environment:
+      # Dentro de Docker, MySQL se encuentra por el nombre del servicio ("mysql")
+      DB_URL: jdbc:mysql://mysql:3306/tufactuscan?serverTimezone=Europe/Madrid&characterEncoding=UTF-8
+      DB_USER: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_2026}
+      # Obligatoria (fichero .env, ver .env.example). Si falta o tiene menos de 32
+      # caracteres, el backend no arranca y lo indica en su registro.
+      JWT_SECRETO: ${JWT_SECRETO:-}
+      DATOS_INICIALES: ${DATOS_INICIALES:-true}
+      SWAGGER_ACTIVO: ${SWAGGER_ACTIVO:-true}
+      TZ: Europe/Madrid
+    ports:
+      - "8080:8080"
+    volumes:
+      # Las imágenes y PDF subidos se conservan aunque se recree el contenedor
+      - ficheros_data:/app/uploads
+
 volumes:
   mysql_data:
+  ficheros_data:

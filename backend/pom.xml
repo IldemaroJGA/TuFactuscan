@@ -71,6 +71,16 @@
             <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
         </dependency>
 
+        <!-- ===== Bloque 4: documentación de la API ===== -->
+
+        <!-- springdoc-openapi: genera la documentación OpenAPI y la interfaz Swagger UI
+             a partir de los controladores. La versión 3.1.x es la de Spring Boot 4.1. -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>3.1.1</version>
+        </dependency>
+
         <!-- ===== Pruebas ===== -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

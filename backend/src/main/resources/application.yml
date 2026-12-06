@@ -27,14 +27,34 @@ spring:
     # Pon "true" si quieres ver en consola las consultas SQL que lanza Hibernate
     show-sql: false
 
+  # Subida de ficheros (imágenes escaneadas y PDF): máximo 10 MB por fichero
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
   # Paginación de los listados: nadie puede pedir más de 100 elementos de golpe
   data:
     web:
       pageable:
         max-page-size: 100
 
+# Documentación de la API (Swagger UI en /swagger-ui.html y OpenAPI en /v3/api-docs).
+# Se puede desactivar con SWAGGER_ACTIVO=false si no se quiere publicar.
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ACTIVO:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ACTIVO:true}
+    operations-sorter: method
+    tags-sorter: alpha
+
 server:
   port: ${PORT:8080}
+  tomcat:
+    # Permite leer entero un fichero demasiado grande para poder responder 413
+    # con un mensaje claro, en lugar de cortar la conexión.
+    max-swallow-size: 20MB
 
 # Configuración propia de TuFactuScan
 tufactuscan:
@@ -44,5 +64,9 @@ tufactuscan:
     secreto: ${JWT_SECRETO:clave-solo-para-desarrollo-cambiar-en-produccion-2026}
     # Horas que dura un token antes de tener que volver a iniciar sesión
     expiracion-horas: ${JWT_EXPIRACION_HORAS:8}
+  # Carpeta donde se guardan los ficheros de los documentos (fuera de Git: ver .gitignore).
+  # En Docker se monta un volumen en esta ruta para que no se pierdan al recrear el contenedor.
+  ficheros:
+    carpeta: ${FICHEROS_CARPETA:./uploads}
   # Crea los usuarios de prueba al arrancar si no existen (desactivar en producción)
   datos-iniciales: ${DATOS_INICIALES:true}

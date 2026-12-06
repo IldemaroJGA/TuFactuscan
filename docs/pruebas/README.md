@@ -18,6 +18,7 @@ Esta carpeta recoge las pruebas de funcionamiento de TuFactuScan, ordenadas por 
 | Backend: seguridad | PowerShell | `backend/pruebas/prueba-seguridad.ps1` |
 | Backend: endpoints | PowerShell | `backend/pruebas/prueba-bloque3.ps1` |
 | Backend: registro de clientes | PowerShell | `backend/pruebas/prueba-registro.ps1` |
+| Backend: ficheros y sincronización | PowerShell | `backend/pruebas/prueba-bloque4.ps1` |
 | App Android | Emulador o tablet, a mano | Tablas «Fase 3 · App Android» de `registro-pruebas.md` |
 
 ## Cómo añadir una prueba nueva

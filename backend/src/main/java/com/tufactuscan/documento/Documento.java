@@ -154,6 +154,15 @@ public class Documento {
         lineas.add(linea);
     }
 
+    /**
+     * Marca el documento como modificado ahora. Se usa cuando cambian sus
+     * ficheros (que están en otra tabla), para que la sincronización de los
+     * demás dispositivos lo detecte como cambiado.
+     */
+    public void marcarModificado() {
+        this.actualizadoEn = LocalDateTime.now();
+    }
+
     /** Añade una imagen/PDF manteniendo la relación en los dos sentidos. */
     public void addImagen(ImagenDocumento imagen) {
         imagen.setDocumento(this);

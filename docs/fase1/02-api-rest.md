@@ -17,6 +17,10 @@ La API tiene 28 endpoints bajo `/api`, agrupados en 8 recursos. Todos, salvo el 
 | 404 | No existe o es de otra empresa (no se revela cuál de las dos) |
 | 409 | Conflicto: NIF duplicado, vínculo no permitido |
 
+## Documentación interactiva
+
+La API se documenta sola con **OpenAPI 3** (springdoc-openapi): con el backend arrancado, `http://localhost:8080/swagger-ui.html` muestra todos los endpoints, sus datos y sus respuestas, y permite probarlos con el botón «Authorize» y un token JWT. La definición en JSON está en `/v3/api-docs`.
+
 ## Endpoints
 
 Rol: **Todos** = administrador y empleado; **Admin** = solo administrador; **Propio** = el empleado solo sobre lo que creó él.
@@ -70,20 +74,31 @@ Errores del registro: **400** si un dato no es válido (el campo va en `campos`,
 | PUT | `/api/documentos/{facturaId}/albaranes` | Admin | Vincula albaranes: `{ "albaranIds": [2, 3] }`. Devuelve si la suma cuadra con el total de la factura |
 | DELETE | `/api/documentos/{facturaId}/albaranes/{albaranId}` | Admin | Desvincula un albarán |
 
-### Imágenes
+### Ficheros (imágenes escaneadas y PDF)
 
 | Método | Ruta | Rol | Descripción |
 | --- | --- | --- | --- |
-| POST | `/api/documentos/{id}/imagenes` | Propio / Admin | Sube una imagen escaneada o un PDF completo (`multipart/form-data`, JPEG, PNG o PDF, máx. 10 MB). Un PDF de varias páginas se guarda como un solo fichero |
-| GET | `/api/imagenes/{id}` | Todos | Descarga la imagen |
-| DELETE | `/api/imagenes/{id}` | Propio / Admin | Borra una página |
+| POST | `/api/documentos/{id}/ficheros` | Propio / Admin | Sube un fichero como nueva página (`multipart/form-data`, campo `fichero`). Solo JPEG, PNG o PDF, comprobado por su contenido; máx. 10 MB. Un documento tiene varias páginas escaneadas o un único PDF (máx. 10 ficheros). 201 con `id`, `pagina`, `tipoMime`, `tamanoBytes` y `pdf` |
+| GET | `/api/ficheros/{id}` | Todos | Descarga el fichero (se puede ver directamente: `Content-Disposition: inline`) |
+| DELETE | `/api/ficheros/{id}` | Propio / Admin | Borra el fichero (204) |
 
-### Sincronización (app móvil)
+Errores: **400** si está vacío o no es JPEG, PNG ni PDF; **413** si supera 10 MB; **409** si mezcla un PDF con páginas escaneadas o supera 10 ficheros; **404** si el fichero es de otra empresa.
+Los ficheros se guardan en disco (`tufactuscan.ficheros.carpeta`, por defecto `./uploads`), en `empresa-<id>/<año>/<mes>/<uuid>-p<página>.<ext>`; en la base de datos solo van la ruta y los metadatos.
+
+### Sincronización (app móvil sin conexión)
 
 | Método | Ruta | Rol | Descripción |
 | --- | --- | --- | --- |
-| POST | `/api/sync/subir` | Todos | Envía en lote los documentos creados o modificados sin conexión. El servidor identifica cada uno por su `uuid`: si existe lo actualiza, si no lo crea |
-| GET | `/api/sync/cambios?desde=<fecha>` | Todos | Devuelve documentos y proveedores modificados desde esa fecha (incluidos los eliminados) |
+| POST | `/api/sync/subir` | Todos | Envía en lote (máx. 100) los documentos creados, editados o borrados sin conexión. Cada elemento lleva `documento` (los mismos datos que al crear, con su `uuid`), `modificadoEn` (instante UTC), `eliminado` y, opcionalmente, `proveedorNif` y `proveedorNombre`. Responde siempre 200 con un resultado por documento |
+| GET | `/api/sync/cambios?desde=<instante UTC>` | Todos | Documentos completos modificados desde esa fecha, `uuid` de los `eliminados`, todos los `proveedores` y `servidorAhora` (la fecha para la próxima vez). Sin `desde`, devuelve todo |
+
+Resultados posibles de cada documento subido:
+
+| Resultado | Significado | Qué hace la app |
+| --- | --- | --- |
+| `CREADO` / `ACTUALIZADO` / `ELIMINADO` | Guardado en el servidor | Deja de estar pendiente |
+| `DESCARTADO` | El servidor tenía una versión más reciente (regla de negocio 3) | Descarga la versión del servidor con `cambios` |
+| `RECHAZADO` | Datos no válidos o sin permiso; `mensaje` dice por qué | Sigue pendiente para que el usuario lo corrija |
 
 ### Informes y exportación
 
@@ -116,7 +131,8 @@ Respuesta `201 Created` con el documento completo, su `id` y `estado: "PENDIENTE
 
 ## Cómo encaja la sincronización
 
-1. La app guarda cada escaneo en Room con un `uuid` y la marca «pendiente de subir».
-2. Al tener conexión, llama a `POST /api/sync/subir` con todo lo pendiente. Como el `uuid` es único, repetir el envío no duplica documentos.
-3. Después llama a `GET /api/sync/cambios?desde=<última sincronización>` y aplica en Room lo que han cambiado otros usuarios o el panel web.
-4. Si un documento se cambió en los dos lados, gana la fecha de actualización más reciente.
+1. La app guarda cada escaneo en Room con un `uuid` y la marca «pendiente de subir». Sin conexión, también se consultan desde Room los documentos ya descargados.
+2. Al recuperar la conexión, llama a `POST /api/sync/subir` con todo lo pendiente. Como el `uuid` es único, repetir el envío no duplica documentos. Un proveedor leído sin conexión se envía por su NIF y el servidor lo busca o lo da de alta.
+3. Después sube los ficheros de cada documento (`POST /api/documentos/{id}/ficheros`).
+4. Por último llama a `GET /api/sync/cambios?desde=<servidorAhora anterior>` y aplica en Room lo que han cambiado otros usuarios, incluidos los borrados.
+5. Si un documento se cambió en los dos lados, gana la fecha de actualización más reciente. Un documento borrado en el servidor no se recupera desde el móvil.

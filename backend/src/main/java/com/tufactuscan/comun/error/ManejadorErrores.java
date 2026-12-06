@@ -2,10 +2,14 @@ package com.tufactuscan.comun.error;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.validation.BindException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -59,6 +63,29 @@ public class ManejadorErrores {
     public ResponseEntity<ApiError> parametroIncorrecto(Exception ex) {
         return responder(HttpStatus.BAD_REQUEST, "PARAMETRO_INCORRECTO",
                 "Algún parámetro de la petición no es válido");
+    }
+
+    /** 400: falta el fichero en una subida multipart, o la petición no es multipart. */
+    @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
+    public ResponseEntity<ApiError> subidaIncorrecta(Exception ex) {
+        // MaxUploadSizeExceededException también es una MultipartException, pero Spring
+        // elige siempre el manejador más concreto (el de 413, justo debajo).
+        return responder(HttpStatus.BAD_REQUEST, "PETICION_INCORRECTA",
+                "Falta el fichero: envíalo como multipart/form-data en el campo «fichero»");
+    }
+
+    /** 413: el fichero supera el tamaño máximo (10 MB). */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> ficheroDemasiadoGrande(MaxUploadSizeExceededException ex) {
+        return responder(HttpStatus.CONTENT_TOO_LARGE, "FICHERO_DEMASIADO_GRANDE",
+                "El fichero supera el tamaño máximo permitido (10 MB)");
+    }
+
+    /** 415: el cuerpo no tiene el formato que espera la ruta (p. ej. una subida que no es multipart). */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiError> formatoNoSoportado(HttpMediaTypeNotSupportedException ex) {
+        return responder(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "FORMATO_NO_SOPORTADO",
+                "El formato de la petición no es el esperado por esta ruta");
     }
 
     /** 401: login fallido. */
