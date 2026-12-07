@@ -11,7 +11,11 @@ data class Sesion(
     val nombre: String,
     val email: String,
     val rol: String,
-    val empresaNombre: String
+    val empresaNombre: String,
+    // Datos de la empresa como cliente de las facturas ("" si la sesión es anterior a este cambio)
+    val empresaNif: String = "",
+    val empresaCodigoPostal: String = "",
+    val empresaMunicipio: String = ""
 ) {
     /** Indica si el usuario es administrador de su empresa. */
     val esAdmin: Boolean get() = rol == "ADMIN"

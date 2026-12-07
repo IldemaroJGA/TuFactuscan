@@ -1,5 +1,8 @@
 package com.tufactuscan.app.ui.revision
 
+import com.tufactuscan.app.data.local.Municipios
+import com.tufactuscan.app.data.repositorio.DocumentoRepository
+import com.tufactuscan.app.data.repositorio.NuevoDocumento
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
@@ -57,6 +60,29 @@ sealed interface EstadoProveedor {
     data class NoComprobado(val mensaje: String) : EstadoProveedor
 }
 
+/**
+ * Datos de la empresa del usuario como CLIENTE de las facturas (salen de la sesión).
+ * Uso: en una factura recibida, la empresa es el cliente: su NIF y su domicilio
+ * fiscal deben aparecer en ella, y su NIF nunca es el del proveedor.
+ * Vacíos si la sesión se inició antes de este cambio (hay que volver a entrar).
+ */
+data class DatosCliente(val nif: String, val codigoPostal: String, val municipio: String)
+
+/**
+ * Resultado de comparar la factura con los datos de la empresa.
+ * null = no se ha podido comprobar (faltan los datos de la empresa en la sesión).
+ */
+data class ComprobacionCliente(val nifEncontrado: Boolean?, val domicilioEncontrado: Boolean?, val cliente: DatosCliente) {
+    /** Avisos que quien escanea debe verificar antes de guardar. */
+    val avisos: List<String>
+        get() = buildList {
+            if (nifEncontrado == false) add("El NIF de tu empresa (${cliente.nif}) no aparece en este documento.")
+            if (domicilioEncontrado == false) {
+                add("El domicilio fiscal de tu empresa (${cliente.codigoPostal} ${cliente.municipio}) no aparece en este documento.")
+            }
+        }
+}
+
 /** Todo lo que la pantalla de revisión necesita para dibujarse. */
 data class RevisionUiState(
     val fase: Fase = Fase.PROCESANDO,
@@ -68,7 +94,11 @@ data class RevisionUiState(
     val proveedor: EstadoProveedor = EstadoProveedor.SinNif,
     val errores: Map<Campo, String> = emptyMap(),
     val mensajeError: String? = null,    // fallo al leer el documento (fase ERROR)
-    val aviso: String? = null            // mensaje temporal (se muestra en un snackbar)
+    val aviso: String? = null,           // mensaje temporal (se muestra en un snackbar)
+    val guardando: Boolean = false,      // guardando en el dispositivo
+    val guardado: Boolean = false,       // ya guardado: la pantalla vuelve al listado
+    val cliente: ComprobacionCliente? = null,           // ¿la factura es de tu empresa?
+    val confirmarAvisos: List<String>? = null           // avisos que hay que confirmar antes de guardar
 )
 
 /**
@@ -78,15 +108,21 @@ data class RevisionUiState(
  * 1. Carga las imágenes (o convierte el PDF en imágenes).
  * 2. Pasa el OCR a cada página y une el texto.
  * 3. Extrae los datos con ExtractorDatos y rellena el formulario.
- * 4. Busca el proveedor por el NIF leído.
- * El usuario corrige lo que haga falta; [guardar] valida el formulario.
- * (El guardado como borrador y la subida al servidor llegan en la parte A3.2.)
+ * 4. Comprueba que la factura es de tu empresa (su NIF y su domicilio fiscal
+ *    aparecen como cliente) y descarta su NIF como NIF del proveedor.
+ * 5. Busca el proveedor por el NIF leído.
+ * El usuario corrige lo que haga falta y [guardar] valida el formulario y
+ * guarda el documento en el dispositivo (con sus páginas o su PDF) como
+ * pendiente de enviar. Funciona sin conexión.
  */
 class RevisionViewModel(
     private val captura: Captura?,
     private val contexto: Context,
     private val proveedores: ProveedorRepository,
-    private val auth: AuthRepository
+    private val documentos: DocumentoRepository,
+    private val auth: AuthRepository,
+    private val usuarioNombre: String,
+    private val empresa: DatosCliente
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(RevisionUiState(origen = captura?.origen ?: Origen.ESCANER))
@@ -120,12 +156,16 @@ class RevisionViewModel(
                 val texto = paginas.map { lector.leer(it) }.joinToString("\n")
                 val datos = withContext(Dispatchers.Default) { ExtractorDatos.extraer(texto) }
 
+                // Regla de negocio: el NIF de tu empresa es el del cliente, nunca el del proveedor
+                val otrosNif = datos.nifsDetectados.filter { it != empresa.nif }
+                val nifProveedor = datos.nif?.takeIf { it != empresa.nif } ?: otrosNif.firstOrNull()
                 _estado.update {
                     it.copy(
                         fase = Fase.REVISANDO,
                         textoOcr = texto,
-                        formulario = formularioDesde(datos),
-                        nifsDetectados = datos.nifsDetectados,
+                        formulario = formularioDesde(datos).copy(nif = nifProveedor.orEmpty()),
+                        nifsDetectados = otrosNif,
+                        cliente = comprobarCliente(texto, datos.nifsDetectados),
                         aviso = if (texto.isBlank()) "No se ha encontrado texto. Rellena los datos a mano." else null
                     )
                 }
@@ -173,7 +213,7 @@ class RevisionViewModel(
                     it.copy(proveedor = if (encontrado != null) EstadoProveedor.Encontrado(encontrado) else EstadoProveedor.Nuevo)
                 }
                 is Resultado.Error -> {
-                    if (r.sesionCaducada) auth.cerrarSesion()
+                    if (r.sesionCaducada) auth.sesionCaducada()
                     _estado.update { it.copy(proveedor = EstadoProveedor.NoComprobado(r.mensaje)) }
                 }
             }
@@ -192,6 +232,9 @@ class RevisionViewModel(
 
         val nif = normalizarNif(f.nif)
         if (nif.isNotEmpty() && !ExtractorDatos.esNifValido(nif)) errores[Campo.NIF] = "NIF/CIF no válido (revisa la letra o el dígito de control)"
+        if (nif.isNotEmpty() && nif == empresa.nif) {
+            errores[Campo.NIF] = "El NIF $nif corresponde a tu empresa, que figura como cliente en la factura. Indica el NIF del proveedor que la emite."
+        }
         if (_estado.value.proveedor is EstadoProveedor.Nuevo && f.nombreProveedor.isBlank()) {
             errores[Campo.PROVEEDOR] = "Escribe el nombre del proveedor nuevo"
         }
@@ -213,12 +256,75 @@ class RevisionViewModel(
         return errores.isEmpty()
     }
 
-    /** Guardar: de momento solo valida. El borrador y la subida llegan en la parte A3.2. */
+    /**
+     * Valida y guarda el documento en el dispositivo como pendiente de enviar.
+     * Si todo va bien, [RevisionUiState.guardado] pasa a true y la pantalla
+     * vuelve al listado, donde el documento ya aparece.
+     */
     fun guardar() {
-        val aviso = if (validar()) "Datos correctos. El guardado se activará en la parte A3.2."
-        else "Revisa los campos marcados en rojo"
-        _estado.update { it.copy(aviso = aviso) }
+        val actual = _estado.value
+        if (actual.guardando || actual.guardado) return
+        if (!validar()) {
+            _estado.update { it.copy(aviso = "Revisa los campos marcados en rojo") }
+            return
+        }
+        // Si la factura no parece de tu empresa, quien la escanea debe verificarlo y confirmar
+        val avisos = actual.cliente?.avisos.orEmpty()
+        if (avisos.isNotEmpty()) {
+            _estado.update { it.copy(confirmarAvisos = avisos) }
+            return
+        }
+        ejecutarGuardado()
     }
+
+    /** El usuario ha comprobado el documento y confirma que quiere guardarlo pese a los avisos. */
+    fun confirmarGuardado() {
+        _estado.update { it.copy(confirmarAvisos = null) }
+        ejecutarGuardado()
+    }
+
+    fun cancelarGuardado() = _estado.update { it.copy(confirmarAvisos = null) }
+
+    /** Guarda en el dispositivo (los datos ya están validados). */
+    private fun ejecutarGuardado() {
+        if (_estado.value.guardando || _estado.value.guardado) return
+        val capturado = captura ?: run {
+            _estado.update { it.copy(aviso = "Se ha perdido el documento escaneado. Vuelve a escanearlo.") }
+            return
+        }
+        _estado.update { it.copy(guardando = true) }
+        viewModelScope.launch {
+            when (val r = documentos.guardarBorrador(nuevoDocumento(_estado.value), capturado)) {
+                is Resultado.Ok -> _estado.update { it.copy(guardando = false, guardado = true) }
+                is Resultado.Error -> _estado.update { it.copy(guardando = false, aviso = r.mensaje) }
+            }
+        }
+    }
+
+    /** Convierte el formulario (texto) en los datos que se guardan (fechas e importes). */
+    private fun nuevoDocumento(e: RevisionUiState): NuevoDocumento {
+        val f = e.formulario
+        val encontrado = (e.proveedor as? EstadoProveedor.Encontrado)?.proveedor
+        val nif = normalizarNif(f.nif).ifEmpty { null }
+        return NuevoDocumento(
+            tipo = f.tipo,
+            numero = f.numero.trim().ifEmpty { null },
+            fechaEmision = requireNotNull(leerFecha(f.fecha)),   // validar() ya ha comprobado que es correcta
+            baseImponible = importe(f.base),
+            cuotaIva = importe(f.iva),
+            total = requireNotNull(importe(f.total)),
+            proveedorId = encontrado?.id,
+            proveedorNombre = encontrado?.nombre ?: f.nombreProveedor.trim().ifEmpty { null },
+            proveedorNif = encontrado?.nif ?: nif,
+            textoOcr = e.textoOcr.ifBlank { null },
+            observaciones = f.observaciones.trim().ifEmpty { null },
+            usuarioNombre = usuarioNombre
+        )
+    }
+
+    /** "605,00" -> 605.00 con 2 decimales, o null si está vacío. */
+    private fun importe(texto: String): BigDecimal? =
+        ExtractorDatos.leerImporte(texto)?.setScale(2, java.math.RoundingMode.HALF_UP)
 
     /**
      * Aviso (no bloquea) si base + IVA no coincide con el total. Puede ser
@@ -245,6 +351,24 @@ class RevisionViewModel(
     }
 
     // ------------------------------------------------------------ utilidades
+
+    /**
+     * ¿Es la factura de tu empresa? Busca en el texto leído el NIF de la
+     * empresa y su domicilio fiscal (código postal y municipio; la calle no,
+     * porque se escribe de muchas formas y daría falsos avisos).
+     */
+    private fun comprobarCliente(texto: String, nifsLeidos: List<String>): ComprobacionCliente {
+        val nifOk = if (empresa.nif.isBlank()) null
+        else empresa.nif in nifsLeidos || normalizarNif(texto).contains(empresa.nif)
+        val domicilioOk = if (empresa.codigoPostal.isBlank() || empresa.municipio.isBlank()) null
+        else {
+            val t = Municipios.simplificar(texto)
+            // Los nombres bilingües ("Alicante/Alacant") valen en cualquiera de sus formas
+            val municipioOk = empresa.municipio.split('/').any { t.contains(Municipios.simplificar(it.trim())) }
+            t.contains(empresa.codigoPostal) && municipioOk
+        }
+        return ComprobacionCliente(nifOk, domicilioOk, empresa)
+    }
 
     private fun formularioDesde(d: DatosExtraidos) = Formulario(
         tipo = d.tipo,

@@ -17,5 +17,7 @@ class TuFactuScanApp : Application() {
     override fun onCreate() {
         super.onCreate()
         contenedor = AppContainer(this)
+        // Al abrir la app se envía lo que hubiera pendiente (cuando haya conexión)
+        contenedor.programadorSync.programar()
     }
 }

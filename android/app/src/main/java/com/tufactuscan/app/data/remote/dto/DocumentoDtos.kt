@@ -33,7 +33,10 @@ data class DocumentoResumenDto(
     val facturaId: Long?,
     val facturaNumero: String?,
     val numAlbaranes: Int,
-    val actualizadoEn: String?
+    val actualizadoEn: String?,
+    // Solo en la copia local (el servidor no los envía): estado de envío y motivo si falló
+    val estadoSync: String? = null,
+    val mensajeSync: String? = null
 )
 
 /**
@@ -66,7 +69,10 @@ data class DocumentoDetalleDto(
     val actualizadoEn: String?,
     val lineas: List<LineaDto>?,
     val ficheros: List<FicheroDto>?,
-    val albaranes: List<DocumentoResumenDto>?
+    val albaranes: List<DocumentoResumenDto>?,
+    // Solo en la copia local (el servidor no los envía): estado de envío y motivo si falló
+    val estadoSync: String? = null,
+    val mensajeSync: String? = null
 )
 
 /** Línea de detalle de un documento (concepto, cantidad, precio, IVA e importe). */

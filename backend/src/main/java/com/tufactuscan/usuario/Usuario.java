@@ -35,6 +35,11 @@ public class Usuario {
     private String apellidos;
 
     /** Email de acceso; único en todo el sistema. */
+    /** Cargo en la empresa (informativo). Obligatorio para el responsable que registra la empresa. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cargo")
+    private Cargo cargo;
+
     @Column(nullable = false, length = 150, unique = true)
     private String email;
 
@@ -114,6 +119,9 @@ public class Usuario {
 
     public String getApellidos() { return apellidos; }
     public void setApellidos(String apellidos) { this.apellidos = apellidos; }
+
+    public Cargo getCargo() { return cargo; }
+    public void setCargo(Cargo cargo) { this.cargo = cargo; }
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }

@@ -30,7 +30,38 @@ data class UsuarioDto(
     val rol: String,          // "ADMIN" o "EMPLEADO"
     val activo: Boolean,
     val empresaId: Long,
-    val empresaNombre: String
+    val empresaNombre: String,
+    // Datos de la empresa como cliente de las facturas (la app los compara con cada factura escaneada)
+    val empresaNif: String?,
+    val empresaCodigoPostal: String?,
+    val empresaMunicipio: String?,
+    val empresaFormaJuridica: String?,   // AUTONOMO, SL o SA
+    val cargo: String?
+)
+
+/**
+ * Cuerpo de POST /api/auth/registro (RegistroRequest en el backend).
+ * Los nombres de los campos son los del JSON: si el servidor rechaza uno,
+ * lo indica con ese mismo nombre en "campos" (p. ej. "nif").
+ */
+data class RegistroRequestDto(
+    val formaJuridica: String,        // AUTONOMO, SL o SA
+    val cargo: String,                // p. ej. ADMINISTRADOR_UNICO
+    val nombre: String,
+    val apellidos: String,
+    val email: String,
+    val password: String,
+    val passwordConfirmacion: String,
+    val razonSocial: String,
+    val nombreComercial: String?,
+    val nif: String,
+    val emailEmpresa: String,
+    val direccion: String,
+    val codigoPostal: String,
+    val municipio: String,
+    val provincia: String,
+    val telefono: String,
+    val aceptaPrivacidad: Boolean
 )
 
 /** Formato común de error de la API ({status, error, mensaje, campos}). */

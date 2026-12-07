@@ -72,13 +72,17 @@ public class AuthService {
      * <p>Reglas de negocio:</p>
      * <ul>
      *   <li>Las dos contraseñas deben coincidir.</li>
-     *   <li>El NIF/DNI debe ser válido (letra o dígito de control).</li>
+     *   <li>El identificador debe ser válido (letra o dígito de control) y el que
+     *       corresponde al tipo de empresa: DNI/NIE para un autónomo, CIF con B
+     *       para una S.L. y con A para una S.A.</li>
+     *   <li>El cargo del responsable debe ser propio de ese tipo de empresa.</li>
      *   <li>Una empresa por NIF: si ya existe, debe pedir acceso a su administrador.</li>
      *   <li>El correo no puede estar usado por otro usuario.</li>
      *   <li>Se guarda la fecha y la versión de la política de privacidad aceptada.</li>
      * </ul>
      *
-     * @throws DatosInvalidosException 400 si las contraseñas no coinciden o el NIF no es válido
+     * @throws DatosInvalidosException 400 si las contraseñas no coinciden, el identificador no es
+     *         válido para el tipo de empresa o el cargo no es de ese tipo
      * @throws ConflictoException      409 si el NIF o el correo ya están registrados
      */
     @Transactional
@@ -87,8 +91,11 @@ public class AuthService {
             throw new DatosInvalidosException("passwordConfirmacion", "Las contraseñas no coinciden");
         }
         String nif = ValidadorNif.normalizar(datos.nif());
-        if (!ValidadorNif.esValido(nif)) {
-            throw new DatosInvalidosException("nif", "El NIF/DNI no es válido: revisa la letra o el dígito de control");
+        if (!datos.formaJuridica().identificadorValido(nif)) {
+            throw new DatosInvalidosException("nif", "Introduzca un número de identificador válido");
+        }
+        if (!datos.formaJuridica().admite(datos.cargo())) {
+            throw new DatosInvalidosException("cargo", "El cargo elegido no corresponde al tipo de empresa");
         }
         if (empresas.existsByNif(nif)) {
             throw new ConflictoException("Esta empresa ya está registrada. Pide acceso a su administrador");
@@ -100,17 +107,19 @@ public class AuthService {
 
         Empresa empresa = new Empresa(datos.razonSocial().trim(), nif);
         empresa.setNombreComercial(textoOpcional(datos.nombreComercial()));
+        empresa.setFormaJuridica(datos.formaJuridica());
         empresa.setDireccion(datos.direccion().trim());
         empresa.setCodigoPostal(datos.codigoPostal().trim());
         empresa.setMunicipio(datos.municipio().trim());
         empresa.setProvincia(datos.provincia().trim());
         empresa.setTelefono(datos.telefono().trim());
-        empresa.setEmail(email);
+        empresa.setEmail(datos.emailEmpresa().trim().toLowerCase(Locale.ROOT));   // puede ser el mismo que el del responsable
         empresas.save(empresa);
 
         Usuario admin = new Usuario(empresa, datos.nombre().trim(), email,
                 passwordEncoder.encode(datos.password()), Rol.ADMIN);
         admin.setApellidos(datos.apellidos().trim());
+        admin.setCargo(datos.cargo());
         admin.aceptarPrivacidad(VERSION_PRIVACIDAD);
         admin.setUltimoAcceso(LocalDateTime.now());
         usuarios.save(admin);

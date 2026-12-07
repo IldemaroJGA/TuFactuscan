@@ -31,6 +31,11 @@ public class Empresa {
     private String nombreComercial;
 
     /** NIF/CIF de la empresa; único en todo el sistema. */
+    /** Tipo de empresa (autónomo, S.L., S.A.). Obligatorio en el registro; null en las empresas anteriores. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "forma_juridica")
+    private FormaJuridica formaJuridica;
+
     @Column(nullable = false, length = 15, unique = true)
     private String nif;
 
@@ -78,6 +83,9 @@ public class Empresa {
 
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
+
+    public FormaJuridica getFormaJuridica() { return formaJuridica; }
+    public void setFormaJuridica(FormaJuridica formaJuridica) { this.formaJuridica = formaJuridica; }
 
     public String getNif() { return nif; }
     public void setNif(String nif) { this.nif = nif; }

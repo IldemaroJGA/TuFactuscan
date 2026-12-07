@@ -15,11 +15,11 @@
 | Fase 2 · Bloque 2 | Seguridad: login, JWT, roles y aislamiento | 11 | 11 | Superada |
 | Fase 2 · Bloque 3 | Endpoints: proveedores, documentos, vinculación y usuarios | 40 | 40 | Superada |
 | Fase 2 · Bloque 4 | Ficheros, sincronización sin conexión, Swagger y Docker | 31 | 31 | Superada |
-| Fase 3 · Registro | Registro de clientes y reglas del NIF | 19 | 19 | Superada |
-| Fase 3 · App Android | Pruebas manuales de la app (A1, A2, A3.1) | 22 | 22 | Superada |
+| Fase 3 · Registro | Registro de clientes, tipo de empresa, cargo y reglas del NIF | 24 | 24 | Superada |
+| Fase 3 · App Android | Pruebas manuales de la app (A1, A2, A3.1, A3.2a, registro y cliente de la factura) | 33 | 33 | Superada |
 | Fase 3 · Seguridad | Límite de peticiones (429) | 12 | 12 | Superada |
 | Fase 3 · Seguridad | Corte del usuario desactivado y registro de seguridad | 13 | 13 | Superada |
-| **Total** | | **157** | **157** | **Superadas** |
+| **Total** | | **173** | **173** | **Superadas** |
 
 ## Entorno de pruebas
 
@@ -223,7 +223,7 @@ Evidencias de Swagger: `capturas/F2-B4-swagger-1.png` y `capturas/F2-B4-swagger-
 Cada ejecución registra una empresa con un NIF y un correo al azar, así que se puede repetir.
 Las decisiones y reglas están en `docs/fase3/registro-clientes.md`.
 
-**Resultado de la ejecución:** 19 OK, 0 FALLOS (06/12/2026). Evidencia: `capturas/F3-registro-clientes.png`.
+**Resultado de la ejecución:** 19 OK, 0 FALLOS (06/12/2026). Evidencia: `capturas/F3-registro-clientes.png`. Repetida el 07/12/2026 tras añadir el tipo de empresa, el cargo y el correo de la empresa (REG-20 a REG-24): 24 OK, 0 FALLOS. Evidencia: `capturas/F3-registro-clientes-2.png`.
 
 ### Registro correcto
 
@@ -235,6 +235,8 @@ Las decisiones y reglas están en `docs/fase3/registro-clientes.md`.
 | REG-04 | `/auth/me` devuelve apellidos y nombre comercial | Coinciden | Coincide | 06/12/2026 | Superada |
 | REG-05 | Iniciar sesión con la cuenta nueva | Token | Coincide | 06/12/2026 | Superada |
 | REG-06 | El login del taller incluye su NIF | B12345674 | Coincide | 06/12/2026 | Superada |
+| REG-20 | Se guardan el tipo de empresa y el cargo | `empresaFormaJuridica` = SL, `cargo` = ADMINISTRADOR_UNICO | Coincide | 07/12/2026 | Superada |
+| REG-21 | Se guardan el correo de la empresa (distinto del de acceso) y el domicilio | `empresaEmail`, código postal 28001 y municipio Madrid | Coincide | 07/12/2026 | Superada |
 
 ### Reglas de negocio
 
@@ -250,6 +252,9 @@ Las decisiones y reglas están en `docs/fase3/registro-clientes.md`.
 | REG-14 | Teléfono no válido | 400 | Coincide | 06/12/2026 | Superada |
 | REG-15 | Falta la razón social | 400 | Coincide | 06/12/2026 | Superada |
 | REG-16 | Ningún intento fallido crea la cuenta | El login falla | Coincide | 06/12/2026 | Superada |
+| REG-22 | Una S.L. con un DNI en lugar de un CIF | 400 («Introduzca un número de identificador válido») | Coincide | 07/12/2026 | Superada |
+| REG-23 | Un cargo que no es de una S.L. (Presidente/a, propio de una S.A.) | 400 | Coincide | 07/12/2026 | Superada |
+| REG-24 | Un autónomo con su DNI y cargo Titular | Registro correcto, tipo AUTONOMO | Coincide | 07/12/2026 | Superada |
 
 ### Aislamiento de la empresa nueva
 
@@ -330,6 +335,14 @@ Usuarios de prueba: ver `backend/README.md`.
 | `capturas/F3-A3-revision-pdf-1.png` | Revisión de la factura ficticia: documento, tipo y proveedor «✓ Recambios Norte S.A.» | APP-17, APP-19 |
 | `capturas/F3-A3-revision-pdf-2.png` | Revisión: número, fecha e importes leídos (379,20 + 79,63 = 458,83) | APP-17 |
 | `capturas/F3-A3-descartar-documento.png` | Diálogo «Descartar documento» | APP-22 |
+| `capturas/F3-A3-guardado-pendiente.png` | Tablet: factura RN-2026-0412 recién guardada, con «Sin enviar», el aviso «1 documento… pendiente de enviar» y su detalle sin selector de estado | APP-23, APP-24 |
+| `capturas/F3-A3-Uso-SinConexion.png` | Con el backend detenido: aviso «No se ha podido actualizar…» y la lista, los filtros y el detalle siguen funcionando | APP-25, APP-26 |
+| `capturas/F3-A3-Envio-SinConexion.png` | Documentos guardados sin conexión: el contador de pendientes aumenta | APP-27 |
+| `capturas/F3-app-registro-1.png` | Tablet: formulario de registro en dos columnas («1. Responsable de la empresa» y «2. Datos de la empresa») | APP-30 |
+| `capturas/F3-app-cliente-ok.png` | Revisión de la factura ficticia como el taller: «Cliente de la factura» con ✓ NIF B12345674 y ✓ domicilio 28013 Madrid; proveedor A11111119 «Recambios Norte S.A.» | APP-32 |
+| `capturas/F3-app-cliente-aviso.png` | Revisión como la frutería: «Cliente de la factura» con ⚠ NIF 12345678Z y ⚠ domicilio 28901 Getafe | APP-33 |
+| `capturas/F3-app-cliente-aviso-2.png` | Diálogo «Comprueba el documento» al pulsar Guardar con avisos | APP-33 |
+| APP-33 | Subir la misma factura como la frutería (12345678Z, 28901 Getafe) | Dos ⚠ (NIF y domicilio no aparecen); al guardar, diálogo «Comprueba el documento» con los avisos y «Revisar» / «Guardar igualmente» | Coincide | 07/12/2026 | Superada |
 
 ### Bloque A1 · Inicio de sesión y listado
 
@@ -367,6 +380,30 @@ Usuarios de prueba: ver `backend/README.md`.
 | APP-20 | Guardar con la fecha vacía o un total no numérico | Los campos se marcan en rojo con su mensaje | Coincide | 06/12/2026 | Superada |
 | APP-21 | Cambiar un importe para que base + IVA no sume el total | Aviso «Base + IVA no coincide con el total» (no bloquea) | Coincide | 06/12/2026 | Superada |
 | APP-22 | Pulsar la X o «atrás» durante la revisión | Pide confirmación antes de descartar | Coincide | 06/12/2026 | Superada |
+
+### Bloque A3.2a · Copia local y modo sin conexión
+
+Diseño en `docs/fase3/modo-sin-conexion.md`. En esta parte los documentos se guardan en el dispositivo; el envío automático al servidor es la parte A3.2b.
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| APP-23 | Revisar la factura ficticia y pulsar «Guardar» | Vuelve al listado con el aviso «Documento guardado en el dispositivo…»; la factura aparece la primera con «Sin enviar» y el contador «1 documento… pendiente de enviar» | Coincide | 07/12/2026 | Superada |
+| APP-24 | Abrir el documento recién guardado (admin) | Aviso «Guardado en este dispositivo · pendiente de enviar», «PDF adjunto» y sin selector de estado | Coincide | 07/12/2026 | Superada |
+| APP-25 | Detener el backend y pulsar ⟳ | Aviso «No se ha podido actualizar… Se muestran los datos guardados en el dispositivo»; la lista sigue visible | Coincide | 07/12/2026 | Superada |
+| APP-26 | Sin conexión: filtros, búsqueda por proveedor y detalle de otra factura | Todo funciona con la copia local | Coincide | 07/12/2026 | Superada |
+| APP-27 | Sin conexión: escanear y guardar otro documento | Se guarda igual y el contador de pendientes aumenta (se guardaron 2 más: 3 pendientes) | Coincide | 07/12/2026 | Superada |
+| APP-28 | Pulsar «Salir» con documentos sin enviar | Pide confirmación («se borrarán») antes de cerrar sesión | Coincide | 07/12/2026 | Superada |
+| APP-29 | Cancelar el cierre de sesión | La sesión sigue abierta y los pendientes se conservan | Coincide | 07/12/2026 | Superada |
+
+### Registro de clientes y cliente de la factura
+
+Diseño en `docs/fase3/registro-clientes.md` y `docs/fase3/municipios.md`.
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| APP-30 | Abrir «¿No tienes cuenta? Regístrate» en tablet | Formulario en dos columnas: «Responsable de la empresa» (tipo de empresa, cargo, nombre, apellidos, correo y contraseña) y «Datos de la empresa» | Coincide | 07/12/2026 | Superada |
+| APP-31 | Registrar una empresa desde la app | Identificador no válido para el tipo: «Introduzca un número de identificador válido»; el municipio sugiere de la lista del INE y rellena la provincia; «Es el mismo correo de registro» copia el correo; al crear la cuenta entra directamente | Coincide | 07/12/2026 | Superada |
+| APP-32 | Subir la factura ficticia como el taller (B12345674, 28013 Madrid) | «Cliente de la factura» con ✓ NIF y ✓ domicilio fiscal; el NIF del taller no se propone como proveedor (se propone A11111119) | Coincide | 07/12/2026 | Superada |
 
 ### Observaciones y mejoras detectadas en las pruebas
 

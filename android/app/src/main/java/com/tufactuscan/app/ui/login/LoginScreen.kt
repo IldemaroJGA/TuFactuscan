@@ -49,9 +49,10 @@ import com.tufactuscan.app.ui.theme.IndigoSuave
  * - Tablet: dos columnas, con la presentación de la app a la izquierda y el
  *   formulario centrado en una tarjeta a la derecha.
  * - Móvil: cabecera de color arriba y la tarjeta del formulario debajo.
+ * [onRegistrarse] abre el registro de clientes («¿No tienes cuenta? Regístrate»).
  */
 @Composable
-fun LoginScreen(viewModel: LoginViewModel) {
+fun LoginScreen(viewModel: LoginViewModel, onRegistrarse: () -> Unit) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
 
     DisenoAdaptable { esTablet ->
@@ -62,7 +63,7 @@ fun LoginScreen(viewModel: LoginViewModel) {
                     Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.background),
                     contentAlignment = Alignment.Center
                 ) {
-                    FormularioLogin(estado, viewModel, Modifier.padding(32.dp))
+                    FormularioLogin(estado, viewModel, onRegistrarse, Modifier.padding(32.dp))
                 }
             }
         } else {
@@ -74,7 +75,7 @@ fun LoginScreen(viewModel: LoginViewModel) {
                     .imePadding()
             ) {
                 PanelPresentacion(Modifier.fillMaxWidth(), compacto = true)
-                FormularioLogin(estado, viewModel, Modifier.padding(16.dp))
+                FormularioLogin(estado, viewModel, onRegistrarse, Modifier.padding(16.dp))
             }
         }
     }
@@ -124,7 +125,7 @@ private fun Ventaja(titulo: String, texto: String, modifier: Modifier) {
 
 /** Tarjeta centrada con los campos de email y contraseña. */
 @Composable
-private fun FormularioLogin(estado: LoginUiState, viewModel: LoginViewModel, modifier: Modifier) {
+private fun FormularioLogin(estado: LoginUiState, viewModel: LoginViewModel, onRegistrarse: () -> Unit, modifier: Modifier) {
     Card(
         modifier = modifier.widthIn(max = 440.dp).fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -173,6 +174,11 @@ private fun FormularioLogin(estado: LoginUiState, viewModel: LoginViewModel, mod
                 } else {
                     Text("Iniciar sesión")
                 }
+            }
+
+            // Clientes nuevos: alta de la empresa y de su responsable
+            androidx.compose.material3.TextButton(onClick = onRegistrarse, modifier = Modifier.fillMaxWidth()) {
+                Text("¿No tienes cuenta? Regístrate")
             }
         }
     }

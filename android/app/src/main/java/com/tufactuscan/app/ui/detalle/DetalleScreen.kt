@@ -41,12 +41,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tufactuscan.app.data.local.EstadoSync
 import com.tufactuscan.app.data.remote.dto.DocumentoDetalleDto
 import com.tufactuscan.app.data.remote.dto.LineaDto
 import com.tufactuscan.app.ui.comun.DisenoAdaptable
 import com.tufactuscan.app.ui.comun.EtiquetaEstado
 import com.tufactuscan.app.ui.theme.IndigoOscuro
 import com.tufactuscan.app.ui.theme.IndigoSuave
+import com.tufactuscan.app.ui.theme.PendienteFondo
+import com.tufactuscan.app.ui.theme.PendienteTexto
 import com.tufactuscan.app.util.Formato
 
 /** Estados que puede elegir un ADMIN, con el texto que se muestra en cada botón. */
@@ -106,8 +109,10 @@ fun DetalleScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Cabecera(doc)
+                    EstadoEnvio(doc)
                     Importes(doc, esTablet)
-                    if (esAdmin) {
+                    // El estado solo se puede cambiar cuando el documento ya está en el servidor
+                    if (esAdmin && enviado(doc)) {
                         // Al tocar un estado no se guarda aún: se pide confirmación primero
                         SelectorEstado(doc.estado, estado.guardando, estado.aviso) { nuevo ->
                             if (nuevo != doc.estado) estadoPorConfirmar = nuevo
@@ -155,6 +160,39 @@ private fun Cabecera(doc: DocumentoDetalleDto) {
         }
     }
 }
+
+/**
+ * Aviso de envío: el documento está guardado en el móvil y aún no ha
+ * llegado al servidor, o el servidor lo rechazó (con el motivo).
+ */
+@Composable
+private fun EstadoEnvio(doc: DocumentoDetalleDto) {
+    if (enviado(doc)) return
+    val conError = doc.estadoSync == EstadoSync.ERROR
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(if (conError) MaterialTheme.colorScheme.errorContainer else PendienteFondo, RoundedCornerShape(12.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            if (conError) "No se ha podido enviar al servidor" else "Guardado en este dispositivo · pendiente de enviar",
+            style = MaterialTheme.typography.titleMedium,
+            color = if (conError) MaterialTheme.colorScheme.onErrorContainer else PendienteTexto
+        )
+        Text(
+            if (conError) doc.mensajeSync ?: "Motivo desconocido"
+            else "Se enviará automáticamente cuando haya conexión. Hasta entonces no se puede cambiar su estado.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (conError) MaterialTheme.colorScheme.onErrorContainer else PendienteTexto
+        )
+    }
+}
+
+/** Indica si el documento ya está en el servidor (los que llegan del servidor no traen estadoSync). */
+private fun enviado(doc: DocumentoDetalleDto): Boolean =
+    doc.estadoSync == null || doc.estadoSync == EstadoSync.SINCRONIZADO
 
 /**
  * Fecha y desglose de importes. En tablet van los cuatro en una fila;
@@ -317,7 +355,9 @@ private fun OtrosDatos(doc: DocumentoDetalleDto) {
             },
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text("Registrado por ${doc.usuarioNombre ?: "—"} el ${Formato.fecha(doc.creadoEn)}",
+        Text(
+            if (doc.usuarioNombre.isNullOrBlank()) "Registrado el ${Formato.fecha(doc.creadoEn)}"
+            else "Registrado por ${doc.usuarioNombre} el ${Formato.fecha(doc.creadoEn)}",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

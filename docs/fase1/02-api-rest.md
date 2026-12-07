@@ -36,7 +36,7 @@ Rol: **Todos** = administrador y empleado; **Admin** = solo administrador; **Pro
 | POST | `/api/auth/login` | Público | Recibe `email` y `password`; devuelve `token`, caducidad y datos del usuario |
 | GET | `/api/auth/me` | Todos | Datos del usuario y de su empresa (incluye `empresaNif`, que la app usa en el OCR) |
 
-Errores del registro: **400** si un dato no es válido (el campo va en `campos`, p. ej. `{"nif": "El NIF/DNI no es válido..."}`) y **409** si el NIF o el correo ya están registrados.
+El registro recibe además `formaJuridica` (`AUTONOMO`, `SL` o `SA`), `cargo` y `emailEmpresa`. Errores del registro: **400** si un dato no es válido (el campo va en `campos`, p. ej. `{"nif": "Introduzca un número de identificador válido"}` si el identificador no es válido o no corresponde al tipo de empresa, o `{"cargo": ...}` si el cargo no es de ese tipo) y **409** si el NIF o el correo ya están registrados. `GET /api/auth/me` devuelve también `cargo`, `empresaFormaJuridica`, `empresaEmail`, `empresaCodigoPostal` y `empresaMunicipio`.
 
 ### Usuarios
 

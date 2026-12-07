@@ -1,5 +1,9 @@
 package com.tufactuscan.app
 
+import com.tufactuscan.app.data.local.Municipios
+import com.tufactuscan.app.ui.registro.RegistroScreen
+import com.tufactuscan.app.ui.registro.RegistroViewModel
+import com.tufactuscan.app.ui.revision.DatosCliente
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -69,15 +73,25 @@ private fun AppTuFactuScan(contenedor: AppContainer) {
             CircularProgressIndicator()
         }
         EstadoSesion.SinSesion -> {
-            // viewModel { ... } crea el ViewModel una vez y lo conserva al girar la pantalla
-            val vm = viewModel { LoginViewModel(contenedor.authRepository) }
-            LoginScreen(vm)
+            // Login o registro de un cliente nuevo; la elección sobrevive al giro de pantalla
+            var registrando by rememberSaveable { mutableStateOf(false) }
+            if (registrando) {
+                val vmRegistro = viewModel { RegistroViewModel(contenedor.authRepository, Municipios(contenedor.contexto)) }
+                RegistroScreen(vmRegistro, onVolver = { registrando = false })
+            } else {
+                // viewModel { ... } crea el ViewModel una vez y lo conserva al girar la pantalla
+                val vm = viewModel { LoginViewModel(contenedor.authRepository) }
+                LoginScreen(vm, onRegistrarse = { registrando = true })
+            }
         }
         is EstadoSesion.Activa -> {
             // La clave incluye el usuario: si se cierra sesión y entra otro, se crea un ViewModel nuevo
             // y nunca se ven por un instante los documentos del usuario anterior.
             val vm = viewModel(key = "documentos-${e.sesion.email}") {
-                DocumentosViewModel(contenedor.documentoRepository, contenedor.authRepository)
+                DocumentosViewModel(
+                    contenedor.documentoRepository, contenedor.sincronizador,
+                    contenedor.monitorConexion, contenedor.authRepository
+                )
             }
             // Revisión de un documento recién escaneado. revisionId identifica cada escaneo y
             // sobrevive al giro de pantalla; la captura solo hace falta para crear su ViewModel.
@@ -87,13 +101,25 @@ private fun AppTuFactuScan(contenedor: AppContainer) {
             val idRevision = revisionId
             if (idRevision != null) {
                 val vmRevision = viewModel(key = "revision-$idRevision") {
-                    RevisionViewModel(capturaNueva, contenedor.contexto, contenedor.proveedorRepository, contenedor.authRepository)
+                    RevisionViewModel(
+                        capturaNueva, contenedor.contexto, contenedor.proveedorRepository,
+                        contenedor.documentoRepository, contenedor.authRepository, e.sesion.nombre,
+                        DatosCliente(e.sesion.empresaNif, e.sesion.empresaCodigoPostal, e.sesion.empresaMunicipio)
+                    )
                 }
-                RevisionScreen(vmRevision, onCerrar = {
+                val cerrarRevision = {
                     vmRevision.liberar()
                     capturaNueva = null
                     revisionId = null
-                })
+                }
+                RevisionScreen(
+                    vmRevision,
+                    onCerrar = cerrarRevision,
+                    onGuardado = {
+                        cerrarRevision()
+                        vm.mostrarAviso("Documento guardado en el dispositivo. Pendiente de enviar al servidor.")
+                    }
+                )
             } else DocumentosScreen(
                 viewModel = vm,
                 sesion = e.sesion,
@@ -102,16 +128,16 @@ private fun AppTuFactuScan(contenedor: AppContainer) {
                     revisionId = UUID.randomUUID().toString()
                 }
             ) { doc, onVolver, modifier ->
-                // Un ViewModel por documento (y por usuario): al volver a un documento ya abierto
-                // se reutiliza y no se descarga otra vez.
-                val vmDetalle = viewModel(key = "detalle-${e.sesion.email}-${doc.id}") {
-                    DetalleViewModel(doc.id, contenedor.documentoRepository, contenedor.authRepository)
+                // Un ViewModel por documento (y por usuario), identificado por su uuid porque
+                // un documento guardado sin conexión aún no tiene id del servidor.
+                val vmDetalle = viewModel(key = "detalle-${e.sesion.email}-${doc.uuid}") {
+                    DetalleViewModel(doc.uuid, contenedor.documentoRepository, contenedor.authRepository)
                 }
                 DetalleScreen(
                     viewModel = vmDetalle,
                     esAdmin = e.sesion.esAdmin,
                     onVolver = onVolver,
-                    onEstadoCambiado = vm::cargar,   // refresca la etiqueta de estado en el listado
+                    onEstadoCambiado = {},   // el listado se actualiza solo desde la copia local
                     modifier = modifier
                 )
             }

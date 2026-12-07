@@ -1,5 +1,8 @@
 package com.tufactuscan.auth.dto;
 
+import com.tufactuscan.empresa.FormaJuridica;
+import com.tufactuscan.usuario.Cargo;
+
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -12,22 +15,33 @@ import jakarta.validation.constraints.Size;
  *
  * <p>Uso: cuerpo de {@code POST /api/auth/registro} (ruta pública). Las
  * anotaciones validan el formato; las reglas que necesitan consultar la base
- * de datos o calcular algo (NIF válido y único, email único, contraseñas
- * iguales) las comprueba AuthService.</p>
+ * de datos o calcular algo (identificador válido para el tipo de empresa y
+ * único, cargo propio del tipo de empresa, email único, contraseñas iguales)
+ * las comprueba AuthService.</p>
  *
  * <pre>
  * {
+ *   "formaJuridica": "SL", "cargo": "ADMINISTRADOR_UNICO",
  *   "nombre": "Ildemaro", "apellidos": "Gotera Pérez",
  *   "email": "admin@tallergotera.es",
  *   "password": "Admin1234!", "passwordConfirmacion": "Admin1234!",
  *   "razonSocial": "Taller Mecánico Gotera S.L.", "nombreComercial": "Taller Gotera",
- *   "nif": "B12345674", "direccion": "C/ Mayor 10", "codigoPostal": "28013",
+ *   "nif": "B12345674", "emailEmpresa": "facturas@tallergotera.es",
+ *   "direccion": "C/ Mayor 10", "codigoPostal": "28013",
  *   "municipio": "Madrid", "provincia": "Madrid", "telefono": "600111222",
  *   "aceptaPrivacidad": true
  * }
  * </pre>
  */
 public record RegistroRequest(
+
+        // ----- Tipo de empresa y cargo del responsable -----
+
+        @NotNull(message = "Elige el tipo de empresa")
+        FormaJuridica formaJuridica,
+
+        @NotNull(message = "Elige tu cargo en la empresa")
+        Cargo cargo,
 
         // ----- Persona que se registra (será el ADMIN de la empresa) -----
 
@@ -64,6 +78,11 @@ public record RegistroRequest(
         @NotBlank(message = "El NIF/DNI es obligatorio")
         @Size(max = 15)
         String nif,
+
+        @NotBlank(message = "El correo de la empresa es obligatorio")
+        @Email(message = "No es un correo electrónico válido")
+        @Size(max = 150)
+        String emailEmpresa,
 
         @NotBlank(message = "La dirección es obligatoria")
         @Size(max = 255, message = "La dirección no puede superar los 255 caracteres")

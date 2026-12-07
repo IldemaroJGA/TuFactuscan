@@ -32,6 +32,7 @@ CREATE TABLE empresa (
   id                BIGINT        NOT NULL AUTO_INCREMENT,
   nombre            VARCHAR(150)  NOT NULL,           -- razón social
   nombre_comercial  VARCHAR(150)  NULL,               -- nombre por el que se la conoce (opcional)
+  forma_juridica    ENUM('AUTONOMO','SL','SA') NULL,  -- tipo de empresa (obligatorio en el registro; decide el identificador válido)
   nif               VARCHAR(15)   NOT NULL,
   email             VARCHAR(150)  NULL,
   telefono          VARCHAR(20)   NULL,
@@ -56,6 +57,9 @@ CREATE TABLE usuario (
   empresa_id     BIGINT        NOT NULL,
   nombre         VARCHAR(100)  NOT NULL,
   apellidos      VARCHAR(150)  NULL,                -- obligatorios en el registro; opcionales en empleados
+  -- Cargo en la empresa (informativo; los permisos los da "rol"). Obligatorio en el registro del responsable.
+  cargo          ENUM('TITULAR','APODERADO_REPRESENTANTE','ADMINISTRADOR_UNICO','SOCIO','SOCIO_UNICO',
+                      'APODERADO','ADMINISTRADOR','PRESIDENTE','GERENTE','GESTORIA_EXTERNA') NULL,
   email          VARCHAR(150)  NOT NULL,
   password_hash  VARCHAR(100)  NOT NULL,           -- hash BCrypt, nunca la contraseña
   rol            ENUM('ADMIN','EMPLEADO') NOT NULL DEFAULT 'EMPLEADO',

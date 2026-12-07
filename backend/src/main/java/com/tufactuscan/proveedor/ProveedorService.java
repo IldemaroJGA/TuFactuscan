@@ -133,7 +133,8 @@ public class ProveedorService {
         String nifEmpresa = empresas.findById(empresaId).map(Empresa::getNif).orElse(null);
         if (nif.equals(nifEmpresa)) {
             throw new DatosInvalidosException("nif",
-                    "Ese NIF es el de tu propia empresa: en tus facturas eres el cliente, no el proveedor");
+                    "El NIF " + nif + " corresponde a tu empresa, que figura como cliente en la factura. "
+                            + "Indica el NIF del proveedor que la emite.");
         }
         proveedores.findByEmpresaIdAndNif(empresaId, nif)
                 .filter(p -> !p.getId().equals(idActual))

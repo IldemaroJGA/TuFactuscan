@@ -1,5 +1,10 @@
 package com.tufactuscan.app
 
+import com.tufactuscan.app.data.local.AlmacenFicheros
+import com.tufactuscan.app.data.local.BaseDatosLocal
+import com.tufactuscan.app.data.red.MonitorConexion
+import com.tufactuscan.app.data.sync.ProgramadorSync
+import com.tufactuscan.app.data.sync.Sincronizador
 import android.content.Context
 import com.tufactuscan.app.data.remote.ApiFactory
 import com.tufactuscan.app.data.repositorio.AuthRepository
@@ -30,7 +35,17 @@ class AppContainer(context: Context) {
 
     private val api = ApiFactory.crear { sesiones.tokenActual }
 
-    val authRepository = AuthRepository(api, sesiones)
-    val documentoRepository = DocumentoRepository(api)
-    val proveedorRepository = ProveedorRepository(api)
+    /** Copia local de los documentos y proveedores (modo sin conexión). */
+    val baseDatos = BaseDatosLocal.crear(context)
+    private val almacenFicheros = AlmacenFicheros(context)
+
+    /** Envío en segundo plano de lo guardado sin conexión (WorkManager). */
+    val programadorSync = ProgramadorSync(context)
+    /** Avisa de si el dispositivo tiene red (para el aviso «Sin conexión»). */
+    val monitorConexion = MonitorConexion(context)
+
+    val documentoRepository = DocumentoRepository(api, baseDatos, almacenFicheros, programadorSync)
+    val proveedorRepository = ProveedorRepository(api, baseDatos.proveedores())
+    val authRepository = AuthRepository(api, sesiones, documentoRepository)
+    val sincronizador = Sincronizador(api, baseDatos, documentoRepository)
 }

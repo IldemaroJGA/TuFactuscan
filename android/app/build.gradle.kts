@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)   // procesa las anotaciones de Room (@Entity, @Dao...)
 }
 
 android {
@@ -64,6 +65,11 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.core)   // iconos Material (p. ej. cerrar sesión)
     implementation(libs.mlkit.document.scanner)                 // escáner de documentos de Google (recorta y endereza)
     implementation(libs.mlkit.text.recognition)                 // OCR en el propio dispositivo, sin enviar la imagen
+    // --- Bloque A3.2: copia local para trabajar sin conexión ---
+    implementation(libs.androidx.room.runtime)                  // base de datos SQLite local
+    implementation(libs.androidx.room.ktx)                      // consultas suspend y Flow
+    ksp(libs.androidx.room.compiler)                            // genera el código de los DAO
+    implementation(libs.androidx.work.runtime.ktx)              // envía los pendientes en segundo plano cuando hay red
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

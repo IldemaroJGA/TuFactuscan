@@ -38,19 +38,28 @@ class SesionRepository(private val context: Context, ambito: CoroutineScope) {
         val EMAIL = stringPreferencesKey("email")
         val ROL = stringPreferencesKey("rol")
         val EMPRESA = stringPreferencesKey("empresa")
+        val EMPRESA_NIF = stringPreferencesKey("empresaNif")
+        val EMPRESA_CP = stringPreferencesKey("empresaCodigoPostal")
+        val EMPRESA_MUNICIPIO = stringPreferencesKey("empresaMunicipio")
     }
+
+    /** Lee la sesión guardada (sin el token, que se comprueba aparte). */
+    private fun leer(prefs: androidx.datastore.preferences.core.Preferences, token: String) = Sesion(
+        token = token,
+        nombre = prefs[Claves.NOMBRE].orEmpty(),
+        email = prefs[Claves.EMAIL].orEmpty(),
+        rol = prefs[Claves.ROL].orEmpty(),
+        empresaNombre = prefs[Claves.EMPRESA].orEmpty(),
+        empresaNif = prefs[Claves.EMPRESA_NIF].orEmpty(),
+        empresaCodigoPostal = prefs[Claves.EMPRESA_CP].orEmpty(),
+        empresaMunicipio = prefs[Claves.EMPRESA_MUNICIPIO].orEmpty()
+    )
 
     /** Sesión actual; null si no hay ninguna. Se lee del disco al arrancar la app. */
     val sesion: StateFlow<Sesion?> = context.almacenSesion.data
         .map { prefs ->
             val token = prefs[Claves.TOKEN] ?: return@map null
-            Sesion(
-                token = token,
-                nombre = prefs[Claves.NOMBRE].orEmpty(),
-                email = prefs[Claves.EMAIL].orEmpty(),
-                rol = prefs[Claves.ROL].orEmpty(),
-                empresaNombre = prefs[Claves.EMPRESA].orEmpty()
-            )
+            leer(prefs, token)
         }
         .stateIn(ambito, SharingStarted.Eagerly, null)
 
@@ -63,10 +72,7 @@ class SesionRepository(private val context: Context, ambito: CoroutineScope) {
         .map { prefs ->
             val token = prefs[Claves.TOKEN]
             if (token == null) EstadoSesion.SinSesion
-            else EstadoSesion.Activa(
-                Sesion(token, prefs[Claves.NOMBRE].orEmpty(), prefs[Claves.EMAIL].orEmpty(),
-                    prefs[Claves.ROL].orEmpty(), prefs[Claves.EMPRESA].orEmpty())
-            )
+            else EstadoSesion.Activa(leer(prefs, token))
         }
         .stateIn(ambito, SharingStarted.Eagerly, EstadoSesion.Cargando)
 
@@ -81,6 +87,9 @@ class SesionRepository(private val context: Context, ambito: CoroutineScope) {
             prefs[Claves.EMAIL] = nueva.email
             prefs[Claves.ROL] = nueva.rol
             prefs[Claves.EMPRESA] = nueva.empresaNombre
+            prefs[Claves.EMPRESA_NIF] = nueva.empresaNif
+            prefs[Claves.EMPRESA_CP] = nueva.empresaCodigoPostal
+            prefs[Claves.EMPRESA_MUNICIPIO] = nueva.empresaMunicipio
         }
     }
 

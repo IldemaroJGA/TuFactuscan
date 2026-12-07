@@ -60,6 +60,8 @@ import com.tufactuscan.app.escaner.Origen
 import com.tufactuscan.app.ui.comun.DisenoAdaptable
 import com.tufactuscan.app.ui.theme.PagadoTexto
 import com.tufactuscan.app.ui.theme.PendienteTexto
+import androidx.compose.foundation.layout.BoxWithConstraints
+import com.tufactuscan.app.ui.comun.ANCHO_TABLET
 
 /**
  * Pantalla de revisión: el usuario comprueba y corrige lo que ha leído el OCR.
@@ -67,12 +69,20 @@ import com.tufactuscan.app.ui.theme.PendienteTexto
  * Uso: se abre tras escanear o elegir un PDF. Es adaptable, como en los bocetos:
  * - Tablet: el documento a la izquierda y el formulario a la derecha, para
  *   comparar de un vistazo lo que pone el papel con lo que se va a guardar.
+ * - Tablet vertical: el formulario a todo el ancho y el documento al final, a
+ *   todo el ancho, para que la hoja se vea grande y no quede hueco vacío.
  * - Móvil: el documento arriba (se puede ocultar) y el formulario debajo.
  * [onCerrar] vuelve al listado. Salir sin guardar pide confirmación.
+ * [onGuardado] se llama cuando el documento ya está guardado en el dispositivo.
  */
 @Composable
-fun RevisionScreen(viewModel: RevisionViewModel, onCerrar: () -> Unit) {
+fun RevisionScreen(viewModel: RevisionViewModel, onCerrar: () -> Unit, onGuardado: () -> Unit) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
+
+    // Guardado correctamente: se vuelve al listado, donde ya aparece el documento
+    LaunchedEffect(estado.guardado) {
+        if (estado.guardado) onGuardado()
+    }
     val avisos = remember { SnackbarHostState() }
     var confirmarDescarte by remember { mutableStateOf(false) }
 
@@ -93,6 +103,23 @@ fun RevisionScreen(viewModel: RevisionViewModel, onCerrar: () -> Unit) {
         }
     }
 
+    // La factura no parece de tu empresa: quien la escanea debe comprobarla y confirmar
+    estado.confirmarAvisos?.let { avisos ->
+        AlertDialog(
+            onDismissRequest = viewModel::cancelarGuardado,
+            title = { Text("Comprueba el documento") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Este documento tiene avisos sin resolver:")
+                    avisos.forEach { Text("• $it") }
+                    Text("¿Has comprobado el documento y quieres guardarlo igualmente?")
+                }
+            },
+            confirmButton = { Button(onClick = viewModel::confirmarGuardado) { Text("Guardar igualmente") } },
+            dismissButton = { TextButton(onClick = viewModel::cancelarGuardado) { Text("Revisar") } }
+        )
+    }
+
     if (confirmarDescarte) {
         AlertDialog(
             onDismissRequest = { confirmarDescarte = false },
@@ -110,7 +137,7 @@ fun RevisionScreen(viewModel: RevisionViewModel, onCerrar: () -> Unit) {
         Column(Modifier.padding(relleno).fillMaxSize()) {
             BarraRevision(
                 origen = estado.origen,
-                guardarActivo = estado.fase == Fase.REVISANDO,
+                guardarActivo = estado.fase == Fase.REVISANDO && !estado.guardando && !estado.guardado,
                 onSalir = pedirSalir,
                 onGuardar = viewModel::guardar
             )
@@ -128,8 +155,19 @@ fun RevisionScreen(viewModel: RevisionViewModel, onCerrar: () -> Unit) {
                         Button(onClick = onCerrar) { Text("Volver") }
                     }
                 }
-                Fase.REVISANDO -> DisenoAdaptable { esTablet ->
-                    if (esTablet) {
+                Fase.REVISANDO -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val esTablet = maxWidth >= ANCHO_TABLET
+                    val vertical = maxHeight > maxWidth
+                    if (esTablet && vertical) {
+                        // Tablet vertical: formulario a todo el ancho y, al final, el documento a todo el ancho
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            FormularioRevision(estado, viewModel, esTablet = true)
+                            DocumentoAlFinal(estado.paginas)
+                        }
+                    } else if (esTablet) {
                         Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             PanelPaginas(estado.paginas, Modifier.weight(0.45f).fillMaxHeight())
                             Column(
@@ -196,6 +234,25 @@ private fun PanelPaginas(paginas: List<Bitmap>, modifier: Modifier) {
     }
 }
 
+/**
+ * Tablet vertical: el documento original al final del formulario, a todo el
+ * ancho, con las páginas una debajo de otra (se ve mucho más grande que en
+ * la columna estrecha y no deja huecos vacíos).
+ */
+@Composable
+private fun DocumentoAlFinal(paginas: List<Bitmap>) {
+    Tarjeta {
+        Text("Documento original (${paginas.size} pág.)", style = MaterialTheme.typography.titleMedium)
+        paginas.forEachIndexed { i, pagina ->
+            if (paginas.size > 1) {
+                Text("Página ${i + 1} de ${paginas.size}", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            ImagenPagina(pagina, "Página ${i + 1} del documento", Modifier.fillMaxWidth())
+        }
+    }
+}
+
 /** Móvil: las páginas en fila con desplazamiento horizontal; se pueden ocultar para ganar espacio. */
 @Composable
 private fun PaginasPlegables(paginas: List<Bitmap>) {
@@ -236,6 +293,8 @@ private fun FormularioRevision(estado: RevisionUiState, viewModel: RevisionViewM
             FilterChip(selected = f.tipo == "ALBARAN", onClick = { viewModel.editar { copy(tipo = "ALBARAN") } }, label = { Text("Albarán") })
         }
     }
+
+    ClienteDeLaFactura(estado.cliente)
 
     Tarjeta {
         Text("Proveedor", style = MaterialTheme.typography.titleMedium)
@@ -300,6 +359,45 @@ private fun FormularioRevision(estado: RevisionUiState, viewModel: RevisionViewM
     }
 
     TextoLeido(estado.textoOcr)
+}
+
+/**
+ * Tarjeta «Cliente de la factura»: comprueba que el documento es de tu empresa
+ * (su NIF y su domicilio fiscal aparecen en él). Verde si coincide; naranja si
+ * no, para que quien escanea lo verifique antes de guardar.
+ */
+@Composable
+private fun ClienteDeLaFactura(comprobacion: ComprobacionCliente?) {
+    comprobacion ?: return
+    Tarjeta {
+        Text("Cliente de la factura", style = MaterialTheme.typography.titleMedium)
+        if (comprobacion.nifEncontrado == null && comprobacion.domicilioEncontrado == null) {
+            Text("No se pueden comprobar los datos de tu empresa: cierra sesión y vuelve a entrar para cargarlos.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@Tarjeta
+        }
+        val c = comprobacion.cliente
+        LineaComprobacion(comprobacion.nifEncontrado,
+            "Factura a nombre de tu empresa (NIF ${c.nif})",
+            "El NIF de tu empresa (${c.nif}) no aparece en este documento")
+        LineaComprobacion(comprobacion.domicilioEncontrado,
+            "Domicilio fiscal correcto (${c.codigoPostal} ${c.municipio})",
+            "El domicilio fiscal de tu empresa (${c.codigoPostal} ${c.municipio}) no aparece en este documento")
+        if (comprobacion.avisos.isNotEmpty()) {
+            Text("Comprueba el documento: puede no ser de tu empresa o el texto no se ha leído bien.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Una línea ✓ (verde) o ⚠ (naranja); no se muestra si no se ha podido comprobar. */
+@Composable
+private fun LineaComprobacion(correcto: Boolean?, textoOk: String, textoAviso: String) {
+    when (correcto) {
+        true -> Text("✓ $textoOk", style = MaterialTheme.typography.bodyLarge, color = PagadoTexto)
+        false -> Text("⚠ $textoAviso", style = MaterialTheme.typography.bodyLarge, color = PendienteTexto)
+        null -> Unit
+    }
 }
 
 /** Línea bajo el NIF que dice si el proveedor ya existe, si es nuevo o si se está buscando. */
