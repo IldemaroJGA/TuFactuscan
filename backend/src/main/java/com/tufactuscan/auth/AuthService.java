@@ -13,6 +13,7 @@ import com.tufactuscan.comun.seguridad.UsuarioActual;
 import com.tufactuscan.comun.validacion.ValidadorNif;
 import com.tufactuscan.empresa.Empresa;
 import com.tufactuscan.empresa.EmpresaRepository;
+import com.tufactuscan.empresa.EmpresaService;
 import com.tufactuscan.usuario.Rol;
 import com.tufactuscan.usuario.Usuario;
 import com.tufactuscan.usuario.UsuarioRepository;
@@ -53,15 +54,17 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final RegistroSeguridad registro;
+    private final EmpresaService empresaService;
 
     public AuthService(UsuarioRepository usuarios, EmpresaRepository empresas,
                        PasswordEncoder passwordEncoder, TokenService tokenService,
-                       RegistroSeguridad registro) {
+                       RegistroSeguridad registro, EmpresaService empresaService) {
         this.usuarios = usuarios;
         this.empresas = empresas;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
         this.registro = registro;
+        this.empresaService = empresaService;
     }
 
     /**
@@ -79,6 +82,7 @@ public class AuthService {
      *   <li>Una empresa por NIF: si ya existe, debe pedir acceso a su administrador.</li>
      *   <li>El correo no puede estar usado por otro usuario.</li>
      *   <li>Se guarda la fecha y la versión de la política de privacidad aceptada.</li>
+     *   <li>Se crea la versión 1 del historial de datos fiscales («Alta de la empresa»).</li>
      * </ul>
      *
      * @throws DatosInvalidosException 400 si las contraseñas no coinciden, el identificador no es
@@ -123,6 +127,7 @@ public class AuthService {
         admin.aceptarPrivacidad(VERSION_PRIVACIDAD);
         admin.setUltimoAcceso(LocalDateTime.now());
         usuarios.save(admin);
+        empresaService.crearVersionInicial(empresa, admin);
         registro.altaEmpresa(empresa.getId(), admin.getId(), email);
 
         TokenService.TokenGenerado token = tokenService.generar(admin);
@@ -153,18 +158,24 @@ public class AuthService {
             throw new CredencialesInvalidasException();
         }
         registro.loginCorrecto(usuario.getId(), email);
+        empresaService.ponerAlDia(usuario.getEmpresa());   // aplica un cambio fiscal programado si ya ha llegado su fecha
 
         usuario.setUltimoAcceso(LocalDateTime.now());   // se guarda al terminar la transacción
         TokenService.TokenGenerado token = tokenService.generar(usuario);
         return new LoginResponse(token.token(), "Bearer", token.expiraEn(), UsuarioResponse.desde(usuario));
     }
 
-    /** Devuelve los datos del usuario que hace la petición (GET /api/auth/me). */
-    @Transactional(readOnly = true)
+    /**
+     * Devuelve los datos del usuario que hace la petición (GET /api/auth/me).
+     * No es de solo lectura: antes pone al día los datos vigentes de la empresa
+     * (por si ha llegado la fecha de un cambio fiscal programado).
+     */
+    @Transactional
     public UsuarioResponse yo() {
         UsuarioActual actual = UsuarioActual.obtener();
         Usuario usuario = usuarios.findById(actual.id())
                 .orElseThrow(() -> new NoEncontradoException("Usuario no encontrado"));
+        empresaService.ponerAlDia(usuario.getEmpresa());
         return UsuarioResponse.desde(usuario);
     }
 }

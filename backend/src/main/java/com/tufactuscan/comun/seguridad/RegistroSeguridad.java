@@ -79,6 +79,22 @@ public class RegistroSeguridad {
         escribir("CAMBIO_PASSWORD", "usuario=" + usuarioId);
     }
 
+    /** Un administrador ha cambiado los datos de contacto de la empresa. */
+    public void cambioContactoEmpresa(Long empresaId) {
+        escribir("CAMBIO_CONTACTO", quien() + " | empresa=" + empresaId);
+    }
+
+    /** Un administrador ha registrado un cambio de datos fiscales (versión nueva del historial). */
+    public void cambioDatosFiscales(Long empresaId, Long versionId, java.time.LocalDate validoDesde) {
+        escribir("CAMBIO_FISCAL", quien() + " | empresa=" + empresaId + " | version=" + versionId
+                + " | desde=" + validoDesde);
+    }
+
+    /** Intento de cambio de datos fiscales con la contraseña incorrecta. */
+    public void cambioFiscalRechazado(Long empresaId) {
+        escribir("CAMBIO_FISCAL_FALLO", quien() + " | empresa=" + empresaId);
+    }
+
     // ------------------------------------------------------------------
 
     /** Escribe una línea: suceso alineado, detalle e IP. */

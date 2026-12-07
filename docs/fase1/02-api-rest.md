@@ -1,6 +1,6 @@
 # Fase 1 · Diseño de la API REST
 
-La API tiene 28 endpoints bajo `/api`, agrupados en 8 recursos. Todos, salvo el login, exigen el token JWT en la cabecera `Authorization: Bearer <token>`, y todos trabajan solo con los datos de la empresa del usuario autenticado.
+La API tiene 33 endpoints bajo `/api`, agrupados en 9 recursos. Todos, salvo el login, exigen el token JWT en la cabecera `Authorization: Bearer <token>`, y todos trabajan solo con los datos de la empresa del usuario autenticado.
 
 ## Convenciones
 
@@ -47,6 +47,17 @@ El registro recibe además `formaJuridica` (`AUTONOMO`, `SL` o `SA`), `cargo` y 
 | PUT | `/api/usuarios/{id}` | Admin | Edita nombre, rol o estado activo |
 | PUT | `/api/usuarios/me/password` | Todos | Cambia la contraseña propia |
 | DELETE | `/api/usuarios/{id}` | Admin | Desactiva el usuario (no lo borra) |
+
+### Empresa
+
+| Método | Ruta | Rol | Descripción |
+| --- | --- | --- | --- |
+| GET | `/api/empresa` | Admin | Datos vigentes, contacto e historial fiscal de la empresa |
+| PUT | `/api/empresa/contacto` | Admin | Cambia nombre comercial, correo y teléfono (sin trámite) |
+| POST | `/api/empresa/datos-fiscales` | Admin | Trámite protegido: crea una versión nueva de razón social, forma jurídica y domicilio fiscal (201) |
+| GET | `/api/empresa/datos-fiscales` | Todos | Historial fiscal, de la versión más reciente a la más antigua (la app lo usa para comprobar cada factura con los datos vigentes en su fecha) |
+
+El cambio de datos fiscales recibe `razonSocial`, `formaJuridica`, `direccion`, `codigoPostal`, `municipio`, `provincia`, `validoDesde` (fecha `AAAA-MM-DD`), `motivo`, `password` (la del administrador) y `confirmaDocumentacion: true`. Errores **400** con el campo en `campos`: `password` si la contraseña no es correcta, `validoDesde` si no es posterior a la del último cambio o está a más de un año vista, `formaJuridica` si un autónomo intenta pasar a sociedad o al revés (cambia el NIF: es otra empresa), y `datos` si no cambia nada. El NIF no se puede cambiar. Si la fecha ya ha llegado, los datos nuevos pasan a ser los vigentes; si es futura, se aplican al llegar (al iniciar sesión o en `/api/auth/me`). Diseño completo en `docs/fase3/administracion.md`.
 
 ### Proveedores
 

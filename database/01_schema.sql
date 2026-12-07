@@ -76,6 +76,37 @@ CREATE TABLE usuario (
 ) ENGINE = InnoDB;
 
 -- ---------------------------------------------------------------------
+-- EMPRESA_DATOS_FISCALES: historial de los datos fiscales de cada empresa
+--   Cada cambio (razón social, forma jurídica o domicilio fiscal) crea una
+--   versión nueva con la fecha desde la que vale; nunca se modifica ni se
+--   borra una versión. La app compara cada factura con la versión vigente
+--   en su fecha de emisión. La tabla "empresa" guarda los datos vigentes.
+--   El NIF no está aquí: no cambia nunca (si cambia, es otra empresa).
+-- ---------------------------------------------------------------------
+CREATE TABLE empresa_datos_fiscales (
+  id              BIGINT        NOT NULL AUTO_INCREMENT,
+  empresa_id      BIGINT        NOT NULL,
+  nombre          VARCHAR(150)  NOT NULL,           -- razón social en esta versión
+  forma_juridica  ENUM('AUTONOMO','SL','SA') NULL,  -- tipo de empresa en esta versión
+  direccion       VARCHAR(255)  NULL,               -- domicilio fiscal: calle y número
+  codigo_postal   CHAR(5)       NULL,
+  municipio       VARCHAR(100)  NULL,
+  provincia       VARCHAR(100)  NULL,
+  valido_desde    DATE          NOT NULL,           -- facturas con fecha >= esta se comprueban con estos datos
+  motivo          VARCHAR(255)  NOT NULL,           -- por qué se cambió ("Alta de la empresa" en la primera)
+  usuario_id      BIGINT        NULL,               -- quién hizo el cambio (NULL en las versiones creadas por migración)
+  creado_en       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT pk_empresa_datos_fiscales PRIMARY KEY (id),
+  -- Una sola versión por empresa y día
+  CONSTRAINT uq_fiscal_empresa_fecha   UNIQUE (empresa_id, valido_desde),
+  CONSTRAINT fk_fiscal_empresa         FOREIGN KEY (empresa_id)
+    REFERENCES empresa (id) ON DELETE CASCADE,
+  CONSTRAINT fk_fiscal_usuario         FOREIGN KEY (usuario_id)
+    REFERENCES usuario (id) ON DELETE SET NULL,
+  CONSTRAINT ck_fiscal_cp              CHECK (codigo_postal IS NULL OR codigo_postal REGEXP '^(0[1-9]|[1-4][0-9]|5[0-2])[0-9]{3}$')
+) ENGINE = InnoDB;
+
+-- ---------------------------------------------------------------------
 -- PROVEEDOR: emisores de las facturas/albaranes de cada empresa
 -- ---------------------------------------------------------------------
 CREATE TABLE proveedor (
