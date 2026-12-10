@@ -9,7 +9,7 @@ Esta carpeta recoge las pruebas de funcionamiento de TuFactuScan, ordenadas por 
 | `registro-pruebas.md` | Todas las pruebas: qué se prueba, el resultado esperado, el obtenido y la fecha |
 | `capturas/` | Capturas de pantalla de cada ejecución (consola, navegador, scripts) |
 
-## Cómo se prueba cada parte
+## Cómo se ejecuto las pruebas cada parte
 
 | Parte | Herramienta | Script o comando |
 | --- | --- | --- |
@@ -21,11 +21,11 @@ Esta carpeta recoge las pruebas de funcionamiento de TuFactuScan, ordenadas por 
 | Backend: ficheros y sincronización | PowerShell | `backend/pruebas/prueba-bloque4.ps1` |
 | App Android | Emulador o tablet, a mano | Tablas «Fase 3 · App Android» de `registro-pruebas.md` |
 
-## Cómo añadir una prueba nueva
+## Cómo se añadio cada una de las pruebas.
 
-1. Ejecuta la prueba y haz una captura (`Win + Shift + S`).
-2. Guarda la captura en `capturas/` con el formato `F<fase>-<bloque>-<descripción>.png`. Por ejemplo, `F2-B3-prueba-endpoints.png`.
-3. Añade una fila en la tabla correspondiente de `registro-pruebas.md` con el resultado obtenido, la fecha y el nombre de la captura.
+1. Se ejecuta la prueba y realiza una captura (`Win + Shift + S`).
+2. Guardan las captura en `capturas/` con el formato `F<fase>-<bloque>-<descripción>.png`. Por ejemplo, `F2-B3-prueba-endpoints.png`.
+3. Se actualiza una fila en la tabla correspondiente de `registro-pruebas.md` con el resultado obtenido, la fecha y el nombre de la captura.
 
 ## Leyenda de estados
 

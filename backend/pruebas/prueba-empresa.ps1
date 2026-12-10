@@ -30,9 +30,19 @@ function Llamar($Metodo, $Ruta, $Token = $null, $Cuerpo = $null) {
     } catch {
         $codigo = 0
         $cuerpoError = $null
-        if ($_.Exception.Response) { $codigo = [int]$_.Exception.Response.StatusCode }
-        if ($_.ErrorDetails -and $_.ErrorDetails.Message) {
-            try { $cuerpoError = $_.ErrorDetails.Message | ConvertFrom-Json } catch { }
+        $texto = $null
+        if ($_.Exception.Response) {
+            $codigo = [int]$_.Exception.Response.StatusCode
+            # Windows PowerShell 5.1 no siempre rellena ErrorDetails: se lee el cuerpo de la respuesta
+            try {
+                $flujo = $_.Exception.Response.GetResponseStream()
+                if ($flujo.CanSeek) { $flujo.Position = 0 }
+                $texto = (New-Object System.IO.StreamReader($flujo, [System.Text.Encoding]::UTF8)).ReadToEnd()
+            } catch { }
+        }
+        if (-not $texto -and $_.ErrorDetails) { $texto = $_.ErrorDetails.Message }
+        if ($texto) {
+            try { $cuerpoError = $texto | ConvertFrom-Json } catch { }
         }
         return @{ Status = $codigo; Body = $cuerpoError }
     }

@@ -2,6 +2,8 @@ erDiagram
     EMPRESA ||--o{ USUARIO : "tiene"
     EMPRESA ||--o{ PROVEEDOR : "registra"
     EMPRESA ||--o{ DOCUMENTO : "posee"
+    EMPRESA ||--|{ EMPRESA_DATOS_FISCALES : "historial fiscal"
+    USUARIO |o--o{ EMPRESA_DATOS_FISCALES : "registra el cambio"
     PROVEEDOR |o--o{ DOCUMENTO : "emite"
     USUARIO |o--o{ DOCUMENTO : "escanea"
     DOCUMENTO |o--o{ DOCUMENTO : "factura agrupa albaranes"
@@ -10,8 +12,9 @@ erDiagram
 
     EMPRESA {
         bigint id PK
-        varchar nombre "razón social"
+        varchar nombre "razón social vigente"
         varchar nombre_comercial
+        enum forma_juridica "AUTONOMO | SL | SA"
         varchar nif UK
         varchar email
         varchar telefono
@@ -21,11 +24,26 @@ erDiagram
         varchar provincia
         datetime creado_en
     }
+    EMPRESA_DATOS_FISCALES {
+        bigint id PK
+        bigint empresa_id FK "UK(empresa_id, valido_desde)"
+        varchar nombre "razón social"
+        enum forma_juridica
+        varchar direccion
+        char codigo_postal
+        varchar municipio
+        varchar provincia
+        date valido_desde "desde cuándo vale"
+        varchar motivo
+        bigint usuario_id FK "quién lo cambió"
+        datetime creado_en
+    }
     USUARIO {
         bigint id PK
         bigint empresa_id FK
         varchar nombre
         varchar apellidos
+        enum cargo "informativo"
         varchar email UK
         varchar password_hash
         enum rol "ADMIN | EMPLEADO"

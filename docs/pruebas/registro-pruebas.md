@@ -16,10 +16,11 @@
 | Fase 2 · Bloque 3 | Endpoints: proveedores, documentos, vinculación y usuarios | 40 | 40 | Superada |
 | Fase 2 · Bloque 4 | Ficheros, sincronización sin conexión, Swagger y Docker | 31 | 31 | Superada |
 | Fase 3 · Registro | Registro de clientes, tipo de empresa, cargo y reglas del NIF | 24 | 24 | Superada |
-| Fase 3 · App Android | Pruebas manuales de la app (A1, A2, A3.1, A3.2a, registro y cliente de la factura) | 33 | 33 | Superada |
+| Fase 3 · App Android | Pruebas manuales de la app (A1, A2, A3.1, A3.2a, A3.2b, registro y cliente de la factura) | 41 | 41 | Superada |
 | Fase 3 · Seguridad | Límite de peticiones (429) | 12 | 12 | Superada |
 | Fase 3 · Seguridad | Corte del usuario desactivado y registro de seguridad | 13 | 13 | Superada |
-| **Total** | | **173** | **173** | **Superadas** |
+| Fase 3 · Administración | Datos de la empresa: contacto e historial fiscal con trámite protegido | 27 | 27 | Superada |
+| **Total** | | **208** | **208** | **Superadas** |
 
 ## Entorno de pruebas
 
@@ -38,51 +39,115 @@
 
 ## Fase 1 · Base de datos
 
-**Cómo se ejecuta:** `Get-Content database\03_consultas_validacion.sql | docker exec -i tufactuscan-mysql mysql -uroot -proot_dev_2026 -t`
+**Objetivo:** comprobar que la base de datos de TuFactuScan guarda bien la
+información, calcula correctamente los totales y **rechaza por sí sola los
+datos incorrectos**, antes de construir la aplicación encima.
 
-| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
-| --- | --- | --- | --- | --- | --- |
-| BD-01 | Crear el esquema con `01_schema.sql` | 6 tablas creadas sin errores | 6 tablas | 02/11/2026 | Superada |
-| BD-02 | Una factura cuadra con sus albaranes | F-2026-0153: total 605,00, 2 albaranes, `cuadra = 1` | Coincide | 02/11/2026 | Superada |
-| BD-03 | Gasto por proveedor y mes | 605,00 · 145,81 · 774,40 | Coincide | 02/11/2026 | Superada |
-| BD-04 | Vincular una factura a otra factura | Error `ck_documento_factura` | Error 3819 | 02/11/2026 | Superada |
-| BD-05 | Guardar un importe negativo | Error `ck_documento_importes` | Error 3819 | 02/11/2026 | Superada |
-| BD-06 | Repetir el NIF de un proveedor en la misma empresa | Error de clave duplicada | Error 1062 | 02/11/2026 | Superada |
+**Entorno:** MySQL en Docker (contenedor `tufactuscan-mysql`), datos de prueba
+de `02_datos_prueba.sql`. Credenciales solo de desarrollo.
+
+**Cómo se ejecuta:**
+`Get-Content database\03_consultas_validacion.sql | docker exec -i tufactuscan-mysql mysql -uroot -p*** -t`
+
+**Resumen:**  6 de 6 pruebas superadas.
+
+> Las pruebas BD-04, BD-05 y BD-06 son **pruebas negativas**: intentan
+> guardar datos incorrectos a propósito. Que MySQL devuelva un error es el
+> resultado correcto.
+
+### Estructura
+| Id | Prueba | Qué demuestra | Esperado | Obtenido | Estado |
+|---|---|---|---|---|---|
+| BD-01 | Crear el esquema con `01_schema.sql` | El modelo de datos se instala completo y sin errores | 6 tablas | 6 tablas | ✅ |
+
+### Cálculos de negocio
+| Id | Prueba | Qué demuestra | Esperado | Obtenido | Estado |
+|---|---|---|---|---|---|
+| BD-02 | Una factura cuadra con sus albaranes | Se detecta si lo facturado coincide con lo entregado | F-2026-0153: 605,00 €, 2 albaranes, `cuadra = 1` | Coincide | ✅ |
+| BD-03 | Gasto por proveedor y mes | Los informes de gasto suman bien | 605,00 · 145,81 · 774,40 | Coincide | ✅ |
+
+### Protección de los datos (pruebas negativas)
+| Id | Prueba | Qué demuestra | Esperado | Obtenido | Estado |
+|---|---|---|---|---|---|
+| BD-04 | Vincular una factura a otra factura | Solo se pueden vincular albaranes a facturas | Rechazo por `ck_documento_factura` | Error 3819 (regla de validación) | ✅ |
+| BD-05 | Guardar un importe negativo | Un error de lectura no puede meter importes imposibles | Rechazo por `ck_documento_importes` | Error 3819 (regla de validación) | ✅ |
+| BD-06 | Repetir el NIF de un proveedor en la misma empresa | No puede haber proveedores duplicados | Rechazo por clave duplicada | Error 1062 (valor duplicado) | ✅ |
+
+*Todas las pruebas se ejecutaron el 02/11/2026.*
 
 ---
 
-## Fase 2 · Bloque 1 · Arranque del backend
+## Fase 2 · Backend (arranque)
 
-**Cómo se ejecuta:** ejecutar `TuFactuScanApplication` en IntelliJ y abrir `http://localhost:8080/api/estado`.
+**Objetivo:** comprobar que el backend en Spring Boot **arranca, se conecta a
+la base de datos de la Fase 1 y responde por HTTP**. Son pruebas de arranque
+(*smoke tests*): si fallan, nada de lo que viene después puede funcionar.
 
-| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
-| --- | --- | --- | --- | --- | --- |
-| B1-01 | El backend arranca y se conecta a MySQL | `Started TuFactuScanApplication` en la consola | Coincide | 14/11/2026 | Superada |
-| B1-02 | Se crean los usuarios de prueba con BCrypt | 3 líneas «Usuario de prueba creado» | Coincide | 14/11/2026 | Superada |
-| B1-03 | `GET /api/estado` devuelve los totales | `OK`, empresas 2, usuarios 3, proveedores 4, documentos 6 | Coincide | 14/11/2026 | Superada |
+**Requisito previo:** el contenedor `tufactuscan-mysql` en marcha (Fase 1).
+
+**Cómo se ejecuta:** ejecutar `TuFactuScanApplication` en IntelliJ y abrir
+`http://localhost:8080/api/estado`.
+
+**Resumen:** ✅ 3 de 3 pruebas superadas.
+
+| Id | Prueba | Qué demuestra | Esperado | Obtenido | Estado |
+|---|---|---|---|---|---|
+| B1-01 | El backend arranca y se conecta a MySQL | La configuración y la conexión a la base de datos son correctas | `Started TuFactuScanApplication` en la consola | Mensaje mostrado, sin errores | ✅ |
+| B1-02 | Se crean los usuarios de prueba | Las contraseñas se guardan cifradas con BCrypt, nunca en texto plano | 3 líneas «Usuario de prueba creado» | 3 líneas | ✅ |
+| B1-03 | `GET /api/estado` devuelve los totales | La API responde y lee los datos reales de la Fase 1 | `OK` · empresas 2 · usuarios 3 · proveedores 4 · documentos 6 | Respuesta idéntica (ver abajo) | ✅ |
+
+**Respuesta obtenida en B1-03:**
+​```json
+{"estado":"OK","empresas":2,"usuarios":3,"proveedores":4,"documentos":6}
+​```
+
+*Pruebas ejecutadas el 14/11/2026.*
 
 ---
 
 ## Fase 2 · Bloque 2 · Seguridad
 
-**Cómo se ejecuta:** `powershell -ExecutionPolicy Bypass -File pruebas\prueba-seguridad.ps1`, desde `backend`.
+**Objetivo:** comprobar que solo entra quien debe, que cada rol hace solo lo
+que le corresponde y que **ninguna empresa puede ver los datos de otra**.
 
-**Resultado de la ejecución:** 11 OK, 0 FALLOS. Repetida el 06/12/2026 como prueba de regresión tras el registro de clientes: 11 OK, 0 FALLOS. Evidencia: `capturas/F2-B2-prueba-seguridad.png`.
+**Cómo se ejecuta:** desde `backend`,
+`powershell -ExecutionPolicy Bypass -File pruebas\prueba-seguridad.ps1`
+(`Bypass` solo permite ejecutar este script en esta sesión; no cambia la
+configuración de Windows).
 
-| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
-| --- | --- | --- | --- | --- | --- |
-| B2-01 | `GET /api/estado` sin token | 200 (ruta pública) | 200 | 14/11/2026 | Superada |
-| B2-02 | `GET /api/auth/me` sin token | 401 | 401 | 14/11/2026 | Superada |
-| B2-03 | Login con contraseña incorrecta | 401 | 401 | 14/11/2026 | Superada |
-| B2-04 | Login con email mal formado | 400 | 400 | 14/11/2026 | Superada |
-| B2-05 | Login del administrador | Devuelve un token JWT | Coincide | 14/11/2026 | Superada |
-| B2-06 | `GET /api/auth/me` con token | 200 con los datos del admin | Coincide | 14/11/2026 | Superada |
-| B2-07 | El ADMIN lista los usuarios | 200 | 200 | 14/11/2026 | Superada |
-| B2-08 | El EMPLEADO lista los usuarios | 403 | 403 | 14/11/2026 | Superada |
-| B2-09 | Aislamiento: el admin del taller solo ve su empresa | 2 usuarios, todos de su empresa | Coincide | 14/11/2026 | Superada |
-| B2-10 | Aislamiento: la admin de la frutería solo ve su empresa | 1 usuario | Coincide | 14/11/2026 | Superada |
-| B2-11 | Token con la firma manipulada | 401 | 401 | 14/11/2026 | Superada |
+**Resultado:** ✅ 11 de 11 pruebas superadas (14/11/2026).
+**Regresión:** repetidas el 06/12/2026, después de añadir el registro de
+clientes: ✅ 11 de 11. Evidencia: `capturas/F2-B2-prueba-seguridad.png`.
 
+> **Códigos HTTP:** 200 = correcto · 400 = petición mal formada ·
+> 401 = no autenticado · 403 = autenticado, pero sin permiso
+
+### ¿Quién eres? · Autenticación
+| Id | Prueba | Qué demuestra | Esperado | Obtenido | Estado |
+|---|---|---|---|---|---|
+| B2-01 | `GET /api/estado` sin token | Las rutas públicas siguen accesibles | 200 | 200 | ✅ |
+| B2-02 | `GET /api/auth/me` sin token | Las rutas privadas exigen identificarse | 401 | 401 | ✅ |
+| B2-03 | Login con contraseña incorrecta | No se entra sin la contraseña correcta | 401 | 401 | ✅ |
+| B2-04 | Login con email mal formado | Los datos de entrada se validan | 400 | 400 | ✅ |
+| B2-05 | Login del administrador | Un login correcto recibe su token JWT | Token JWT | Token recibido | ✅ |
+| B2-06 | `GET /api/auth/me` con token | El token identifica al usuario correcto | 200 + datos del admin | 200 + datos del admin | ✅ |
+
+### ¿Qué puedes hacer? · Permisos por rol
+| Id | Prueba | Qué demuestra | Esperado | Obtenido | Estado |
+|---|---|---|---|---|---|
+| B2-07 | El ADMIN lista los usuarios | El administrador tiene acceso a la gestión | 200 | 200 | ✅ |
+| B2-08 | El EMPLEADO lista los usuarios | Un empleado no puede acceder a funciones de administrador | 403 | 403 | ✅ |
+
+### ¿Qué datos puedes ver? · Aislamiento entre empresas
+| Id | Prueba | Qué demuestra | Esperado | Obtenido | Estado |
+|---|---|---|---|---|---|
+| B2-09 | El admin del taller lista los usuarios | Solo ve los de su empresa | 2 usuarios, todos del taller | 2 del taller | ✅ |
+| B2-10 | La admin de la frutería lista los usuarios | Solo ve los de su empresa | 1 usuario, de la frutería | 1 de la frutería | ✅ |
+
+### ¿Se puede falsificar? · Integridad del token
+| Id | Prueba | Qué demuestra | Esperado | Obtenido | Estado |
+|---|---|---|---|---|---|
+| B2-11 | Token con la firma manipulada | Un token alterado se detecta y se rechaza | 401 | 401 | ✅ |
 ---
 
 ## Fase 2 · Bloque 3 · Endpoints
@@ -311,6 +376,75 @@ Medidas contra abusos añadidas tras revisar «¿qué pasa si alguien abusa del 
 | DES-12 | `seguridad.log`: uso del token desactivado | Líneas `ACCESO_DESACTIVADO` con la ruta | Coincide | 07/12/2026 | Superada |
 | DES-13 | `seguridad.log`: acceso sin permiso | Línea `ACCESO_DENEGADO` con `GET /api/usuarios` | Coincide | 07/12/2026 | Superada |
 
+## Fase 3 · Administración: datos de la empresa
+
+Pantalla «Datos de la empresa» (solo administrador). Hay dos niveles: los datos de contacto se cambian directamente, y los datos fiscales (razón social, forma jurídica y domicilio fiscal) solo con un trámite protegido. Ese trámite pide motivo, fecha «válido desde», la contraseña del administrador y una confirmación, y crea una versión nueva en la tabla `empresa_datos_fiscales`. La app compara cada factura con la versión vigente en su fecha de emisión. El NIF no se puede cambiar. Diseño en `docs/fase3/administracion.md`.
+
+**Cómo se ejecuta:** antes, una sola vez, la migración `database/05_empresa_datos_fiscales.sql` (ver INC-14). Después, con el backend recompilado y arrancado (ver INC-13), desde la carpeta `backend` y dejando 1 minuto tras otro script (INC-11):
+`powershell -ExecutionPolicy Bypass -File pruebas\prueba-empresa.ps1`
+Cada ejecución registra empresas nuevas con datos al azar, así que se puede repetir y nunca modifica los datos del taller de prueba.
+
+**Resultado de la ejecución:** 27 OK, 0 FALLOS (07/12/2026), después de corregir la lectura de los errores en el script (INC-12). Evidencia: sin captura.
+
+**No cubierto por el script:** que un cambio con fecha futura se aplique cuando llega esa fecha, porque habría que adelantar el reloj. El script sí comprueba que, hasta entonces, siguen vigentes los datos anteriores (EMP-20 y EMP-21).
+
+### Preparación
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| EMP-01 | Registrar una empresa S.L. de prueba y crear un empleado | Token del admin y del empleado | Coincide | 07/12/2026 | Superada |
+
+### Consulta
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| EMP-02 | El administrador consulta su empresa (`GET /api/empresa`) | 200 con su NIF | Coincide | 07/12/2026 | Superada |
+| EMP-03 | Historial de una empresa recién registrada | 1 versión con motivo «Alta de la empresa» | Coincide | 07/12/2026 | Superada |
+| EMP-04 | Un empleado consulta la pantalla de empresa | 403 | Coincide | 07/12/2026 | Superada |
+| EMP-05 | Un empleado pide el historial fiscal (`GET /api/empresa/datos-fiscales`) | 200 con 1 versión (la app lo necesita para comprobar facturas) | Coincide | 07/12/2026 | Superada |
+
+### Datos de contacto
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| EMP-06 | El administrador cambia nombre comercial y teléfono (`PUT /api/empresa/contacto`) | 200 con los datos nuevos, sin trámite | Coincide | 07/12/2026 | Superada |
+| EMP-07 | Teléfono no válido | 400 en `telefono` | Coincide | 07/12/2026 | Superada |
+| EMP-08 | Un empleado cambia el contacto | 403 | Coincide | 07/12/2026 | Superada |
+
+### Trámite protegido: reglas
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| EMP-09 | Un empleado cambia los datos fiscales | 403 | Coincide | 07/12/2026 | Superada |
+| EMP-10 | Contraseña del administrador incorrecta | 400 en `password` y línea `CAMBIO_FISCAL_FALLO` en `seguridad.log` | Coincide | 07/12/2026 | Superada |
+| EMP-11 | Sin motivo | 400 en `motivo` | Coincide | 07/12/2026 | Superada |
+| EMP-12 | Sin confirmar que se ha comprobado la documentación | 400 en `confirmaDocumentacion` | Coincide | 07/12/2026 | Superada |
+| EMP-13 | «Válido desde» igual a la fecha del alta | 400 en `validoDesde` (no se reescribe el pasado) | Coincide | 07/12/2026 | Superada |
+| EMP-14 | «Válido desde» a más de un año vista | 400 en `validoDesde` | Coincide | 07/12/2026 | Superada |
+| EMP-15 | Datos iguales a los vigentes | 400 en `datos` | Coincide | 07/12/2026 | Superada |
+| EMP-16 | Código postal inexistente (99999) | 400 en `codigoPostal` | Coincide | 07/12/2026 | Superada |
+| EMP-17 | Ningún intento fallido crea una versión | El historial sigue con 1 versión | Coincide | 07/12/2026 | Superada |
+
+### Trámite protegido: cambios correctos
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| EMP-18 | Traslado con «válido desde» dentro de 30 días | 201 y versión 2 con el CP 28108 | Coincide | 07/12/2026 | Superada |
+| EMP-19 | Queda registrado quién hizo el cambio y por qué | Versión 2 con el usuario y el motivo | Coincide | 07/12/2026 | Superada |
+| EMP-20 | Datos vigentes antes de que llegue la fecha | La empresa sigue con el CP 28001 | Coincide | 07/12/2026 | Superada |
+| EMP-21 | `/auth/me` antes de que llegue la fecha | Sigue con el CP 28001 | Coincide | 07/12/2026 | Superada |
+| EMP-22 | Cambio con fecha anterior al último registrado | 400 en `validoDesde` | Coincide | 07/12/2026 | Superada |
+| EMP-23 | Transformación de S.L. en S.A. | 201 con forma jurídica SA | Coincide | 07/12/2026 | Superada |
+| EMP-24 | El NIF tras la transformación | Igual que antes (no se puede cambiar) | Coincide | 07/12/2026 | Superada |
+| EMP-25 | El empleado pide el historial tras los cambios | 3 versiones, la más reciente primero | Coincide | 07/12/2026 | Superada |
+
+### Autónomo
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| EMP-26 | Un autónomo intenta pasar a S.L. | 400 en `formaJuridica` (cambia el NIF: es otra empresa) | Coincide | 07/12/2026 | Superada |
+| EMP-27 | Un autónomo traslada su domicilio fiscal | 201 y versión 2 | Coincide | 07/12/2026 | Superada |
+
 ## Fase 3 · App Android (pruebas manuales)
 
 **Cómo se ejecuta:** a mano en el emulador o en una tablet, con MySQL (Docker) y el backend arrancados y
@@ -395,6 +529,19 @@ Diseño en `docs/fase3/modo-sin-conexion.md`. En esta parte los documentos se gu
 | APP-28 | Pulsar «Salir» con documentos sin enviar | Pide confirmación («se borrarán») antes de cerrar sesión | Coincide | 07/12/2026 | Superada |
 | APP-29 | Cancelar el cierre de sesión | La sesión sigue abierta y los pendientes se conservan | Coincide | 07/12/2026 | Superada |
 
+### Bloque A3.2b · Envío al servidor, documentos rechazados y documento original
+
+| Id | Prueba | Resultado esperado | Resultado obtenido | Fecha | Estado |
+| --- | --- | --- | --- | --- | --- |
+| APP-34 | Abrir la app con el backend arrancado y 3 documentos sin enviar | Se envían solos (datos y PDF); desaparece «Sin enviar» y los ficheros llegan a `backend/uploads/` | Coincide: 2 enviados y 1 rechazado (APP-35) | 07/12/2026 | Superada |
+| APP-35 | Documento guardado sin conexión con el NIF de la propia empresa como proveedor | El servidor lo rechaza: «Error al enviar» y en el detalle «No se ha podido enviar al servidor» con el motivo (regla del NIF del cliente) | Coincide | 07/12/2026 | Superada |
+| APP-36 | Modo avión: guardar un documento | Aviso «Sin conexión»; el documento queda «Sin enviar» | Coincide | 07/12/2026 | Superada |
+| APP-37 | Quitar el modo avión sin tocar la app | WorkManager envía el documento solo | Coincide | 07/12/2026 | Superada |
+| APP-38 | Abrir el detalle de un documento con PDF | Tarjeta «Documento original» con la factura a todo el ancho; se sigue viendo en modo avión | Coincide | 07/12/2026 | Superada |
+| APP-39 | Documento en «Error al enviar» (provocado con el Database Inspector): «Corregir y reenviar» | Se abre «Corregir documento» con sus datos y su PDF sin repetir el OCR; al guardar vuelve a «Sin enviar» y se envía al recuperar la conexión | Coincide | 07/12/2026 | Superada |
+| APP-40 | «Descartar» y después «Cancelar» | No se borra nada | Coincide | 07/12/2026 | Superada |
+| APP-41 | «Descartar» y confirmar | El documento desaparece de la lista con sus ficheros; aviso «Documento descartado» | Coincide | 07/12/2026 | Superada |
+
 ### Registro de clientes y cliente de la factura
 
 Diseño en `docs/fase3/registro-clientes.md` y `docs/fase3/municipios.md`.
@@ -425,9 +572,15 @@ Problemas encontrados durante las pruebas y cómo se resolvieron.
 | INC-03 | 02/11/2026 | 1 | «Volume is in use» al recrear la base de datos tras el cambio de nombre | El contenedor antiguo seguía usando el volumen | Borrar el contenedor y el volumen con `docker rm -f` y `docker volume rm` |
 | INC-04 | 14/11/2026 | 2 · B2 | Fallaba la prueba B2-09 aunque el backend era correcto | Windows PowerShell 5.1 decodifica mal las tildes del JSON y el script comparaba el nombre de la empresa | La prueba compara el `empresaId` (un número) en lugar del nombre |
 | INC-05 | 14/11/2026 | 2 · B3 | Error de compilación «cannot find symbol» | `PropertyReferenceException` cambió de paquete en Spring Data 4 | Se reconoce la excepción por su nombre en el manejador global de errores |
-| INC-06 | 05/12/2026 | 3 · A1 | La app no conectaba con el backend: *timeout* a `10.0.2.2:8080` | La red virtual del emulador no llegaba al puerto 8080 del PC (muy probablemente lo bloqueaba el Firewall de Windows) | Túnel de ADB: `adb reverse tcp:8080 tcp:8080` (script `android/adb-reverse.bat`) y `API_URL = http://localhost:8080/` en desarrollo |
+| INC-06 | 05/12/2026 | 3 · A1 | La app no conectaba con el backend: *timeout* a `10.0.2.2:8080` | La red virtual del emulador no llegaba al puerto 8080 del PC (muy probablemente lo bloqueaba el Firewall de Windows) | Túnel de ADB: `adb reverse tcp:8080 tcp:8080` (script `android/adb-reverse.bat`) y `API_URL = http://localhost:8080/` en desarrollo. **Actualización 08/12/2026:** con el backend en Docker, `10.0.2.2:8080` sí responde desde el emulador (comprobado abriendo Swagger en su navegador). Se vuelve a `API_URL = http://10.0.2.2:8080/` y se elimina el script, para que la instalación no necesite `adb reverse` |
 | INC-07 | 05/12/2026 | 3 · A1 | Tildes mal en la app («NeumÃ¡ticos») | El cliente MySQL que ejecuta los scripts al crear el contenedor usa latin1 por defecto, y los datos de prueba se guardaron mal codificados. Probable causa real de INC-04 | `SET NAMES utf8mb4;` al principio de `01_schema.sql` y `02_datos_prueba.sql`, y recrear la base de datos (`docker compose down -v` + `up -d`) |
 | INC-08 | 06/12/2026 | 3 · Registro | El OCR descartaba los NIF de los datos de prueba (B12345678, A11111111…) | Se habían inventado sin calcular la letra o el dígito de control, y el OCR y el registro comprueban ese control | NIF de prueba corregidos en `02_datos_prueba.sql` (B12345674, A11111119, B22222228, B33333337, B44444446) y en `DatosIniciales`; los scripts generan CIF válidos con `NuevoCif` |
 | INC-09 | 06/12/2026 | 3 · App | La app se quedaba en el logo al arrancar y el Logcat no mostraba el proceso | El emulador anterior estaba colgado y el equipo iba justo de memoria (Android Studio, emulador, IntelliJ, Docker y Chrome a la vez) | Se borró el emulador, se liberó memoria (70 % de uso) y se creó uno nuevo: Pixel 7 con imagen «Google Play» (API 34/35) |
+
+
 | INC-10 | 06/12/2026 | 2 · B4 | Al repetir las pruebas sin recrear la base de datos fallaban «el admin solo ve usuarios de su empresa (2)» y los recuentos de documentos del bloque 3 | Las pruebas contaban un número exacto de registros: `prueba-bloque3.ps1` deja un empleado desactivado (los usuarios no se borran) y un documento de prueba de la B4-31 seguía activo. No era un fallo de seguridad: «de otra empresa: 0» | La prueba de seguridad comprueba ahora «al menos 2 y ninguno de otra empresa». Los recuentos del bloque 3 se basan en los datos de prueba iniciales: se ejecutan con la base de datos recién creada o sin documentos de prueba activos |
+
 | INC-11 | 07/12/2026 | 3 · Seguridad | Al lanzar los scripts de prueba uno detrás de otro, `prueba-bloque4.ps1` no podía iniciar sesión (2 OK, 19 FALLOS) | No era un error: entre todos los scripts hacían más de 20 logins y registros en unos 5 segundos desde la misma IP y el nuevo límite de peticiones respondió 429, como haría ante un ataque. `seguridad.log` lo muestra con varias líneas `LIMITE_SUPERADO publica:ip:...` | Ejecutar los scripts de uno en uno, dejando 1 minuto entre ellos (el límite se recupera a 1 intento cada 3 segundos) y `prueba-limite.ps1` el último. Con eso, todos en verde |
+| INC-12 | 07/12/2026 | 3 · Administración | `prueba-empresa.ps1` daba 17 OK y 10 FALLOS aunque el backend respondía bien: fallaban justo las comprobaciones que leen qué campo señala el error 400 (contraseña incorrecta, sin motivo, fecha no válida…). `seguridad.log` confirmaba que el backend había rechazado los intentos (`CAMBIO_FISCAL_FALLO`) y no se había creado ninguna versión | Windows PowerShell 5.1 no rellena `ErrorDetails` con el cuerpo de estas respuestas 400 (las genera Spring desde el controlador). Se comprobó con una llamada manual: `Status: 400` y `Cuerpo:` vacío. En `prueba-limite.ps1` y `prueba-desactivado.ps1` sí funcionaba porque esas respuestas (429 y 401) las escriben directamente los filtros de seguridad | La función `Llamar` de `prueba-empresa.ps1` lee el cuerpo directamente de la respuesta (`GetResponseStream()`) y solo usa `ErrorDetails` si no lo consigue. Con eso, 27 OK, 0 FALLOS |
+| INC-13 | 07/12/2026 | 3 · Administración | Primera ejecución de `prueba-empresa.ps1`: 3 OK, 22 FALLOS. Todas las llamadas a `/api/empresa` fallaban, incluso la del empleado que debía recibir 403 | El backend en marcha era la versión anterior: en `target/classes` no estaban `EmpresaController` ni `EmpresaService`, así que la ruta no existía (404) | Parar el backend en IntelliJ, *Build → Rebuild Project* y volver a arrancarlo |
+| INC-14 | 07/12/2026 | 3 · Administración | Tras recompilar, fallaba hasta la preparación: el registro de la empresa de prueba no se completaba y en `seguridad.log` no aparecía `ALTA_EMPRESA` | No se había ejecutado la migración `05_empresa_datos_fiscales.sql`. El registro guarda ahora la versión 1 del historial fiscal y, al no existir la tabla, se deshacía todo el alta. Al primer intento solo se lanzó `Get-Content` (el comando se cortó al pegarlo) y se imprimió el archivo en lugar de ejecutarlo | Ejecutar la migración con el comando completo (`Get-Content … \| docker exec -i tufactuscan-mysql mysql …`) y comprobarlo con `SHOW TABLES LIKE 'empresa_datos_fiscales'`. Las migraciones se ejecutan antes de arrancar el backend nuevo |

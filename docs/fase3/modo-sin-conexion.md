@@ -80,6 +80,21 @@ Código en `android/app/src/main/java/com/tufactuscan/app/data/sync/`.
 
 En el listado se ven el aviso «Sin conexión» (cuando el dispositivo no tiene red), «Enviando N documento(s)…» y, al terminar, «N documento(s) enviado(s) al servidor».
 
+### Corregir o descartar un documento rechazado
+
+Un documento que el servidor rechaza queda en «Error al enviar» y no se reenvía solo (se rechazaría otra vez). En su detalle aparecen, bajo el motivo del rechazo:
+
+| Botón | Qué hace |
+| --- | --- |
+| **Corregir y reenviar** | Abre la pantalla de revisión en modo «Corregir documento» con sus datos y sus páginas o su PDF ya guardados (no se repite el OCR) y el campo erróneo marcado en rojo. Al guardar, el documento se actualiza (mismo `uuid`), vuelve a `PENDIENTE` y se programa el envío |
+| **Descartar** | Pide confirmación y borra el documento del dispositivo con sus ficheros. Solo es posible si aún no está en el servidor |
+
+Ejemplo real de las pruebas: una factura guardada sin conexión con el NIF de la propia empresa como proveedor; el servidor la rechaza (regla del NIF del cliente) y se corrige eligiendo el NIF del proveedor.
+
+### Ver el documento original
+
+El detalle muestra la tarjeta **«Documento original»** con las páginas escaneadas o el PDF, a todo el ancho. Si el fichero está en el dispositivo se ve al momento, también sin conexión; si solo está en el servidor (documentos de otros usuarios), se descarga una vez con `GET /api/ficheros/{id}` y se guarda en `files/documentos/<uuid>/` para verlo después sin conexión.
+
 ### Descargar cambios del servidor
 
 Al abrir la app y con el botón ⟳ del listado (después de enviar lo pendiente) se llama a `GET /api/sync/cambios?desde=<ultimaDescarga>`. La primera vez se descarga todo. Los cambios se aplican en una sola transacción:
