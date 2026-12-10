@@ -11,6 +11,7 @@ import com.tufactuscan.app.data.remote.dto.ProveedorDto
 import com.tufactuscan.app.data.repositorio.AuthRepository
 import com.tufactuscan.app.data.repositorio.ProveedorRepository
 import com.tufactuscan.app.data.repositorio.Resultado
+import com.tufactuscan.app.data.sesion.VersionFiscal
 import com.tufactuscan.app.escaner.Captura
 import com.tufactuscan.app.escaner.LectorPdf
 import com.tufactuscan.app.escaner.Origen
@@ -31,6 +32,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.ResolverStyle
+import kotlinx.coroutines.flow.first
 
 /** Fase de la pantalla: leyendo el documento, lista para revisar o error al leerlo. */
 enum class Fase { PROCESANDO, REVISANDO, ERROR }
@@ -65,8 +67,31 @@ sealed interface EstadoProveedor {
  * Uso: en una factura recibida, la empresa es el cliente: su NIF y su domicilio
  * fiscal deben aparecer en ella, y su NIF nunca es el del proveedor.
  * Vacíos si la sesión se inició antes de este cambio (hay que volver a entrar).
+ * [historial] son las versiones del domicilio fiscal: cada factura se compara
+ * con la vigente en su fecha ([vigenteEn]).
  */
-data class DatosCliente(val nif: String, val codigoPostal: String, val municipio: String)
+data class DatosCliente(
+    val nif: String,
+    val codigoPostal: String,
+    val municipio: String,
+    val historial: List<VersionFiscal> = emptyList()
+) {
+    /**
+     * Domicilio fiscal vigente en la fecha de la factura: la versión con la
+     * fecha «válido desde» más reciente que no pasa de [fecha]. Si la factura
+     * es anterior a todas, la primera; si no hay fecha o historial, los datos
+     * vigentes hoy. Así un traslado no hace saltar avisos en facturas antiguas.
+     */
+    fun vigenteEn(fecha: LocalDate?): DatosCliente {
+        if (fecha == null || historial.isEmpty()) return this
+        val versiones = historial
+            .mapNotNull { v -> runCatching { LocalDate.parse(v.validoDesde.take(10)) }.getOrNull()?.let { it to v } }
+            .sortedBy { it.first }
+        if (versiones.isEmpty()) return this
+        val elegida = versiones.lastOrNull { !it.first.isAfter(fecha) }?.second ?: versiones.first().second
+        return copy(codigoPostal = elegida.codigoPostal, municipio = elegida.municipio)
+    }
+}
 
 /**
  * Resultado de comparar la factura con los datos de la empresa.
@@ -97,6 +122,7 @@ data class RevisionUiState(
     val aviso: String? = null,           // mensaje temporal (se muestra en un snackbar)
     val guardando: Boolean = false,      // guardando en el dispositivo
     val guardado: Boolean = false,       // ya guardado: la pantalla vuelve al listado
+    val corrigiendo: Boolean = false,                   // se está corrigiendo un documento ya guardado (rechazado)
     val cliente: ComprobacionCliente? = null,           // ¿la factura es de tu empresa?
     val confirmarAvisos: List<String>? = null           // avisos que hay que confirmar antes de guardar
 )
@@ -122,14 +148,20 @@ class RevisionViewModel(
     private val documentos: DocumentoRepository,
     private val auth: AuthRepository,
     private val usuarioNombre: String,
-    private val empresa: DatosCliente
+    private val empresa: DatosCliente,
+    /** uuid del documento guardado que se corrige (rechazado por el servidor); null = documento nuevo. */
+    private val uuidCorregir: String? = null
 ) : ViewModel() {
 
-    private val _estado = MutableStateFlow(RevisionUiState(origen = captura?.origen ?: Origen.ESCANER))
+    private val _estado = MutableStateFlow(
+        RevisionUiState(origen = captura?.origen ?: Origen.ESCANER, corrigiendo = uuidCorregir != null)
+    )
     val estado: StateFlow<RevisionUiState> = _estado.asStateFlow()
 
     private val lector = LectorTexto()
     private var busquedaProveedor: Job? = null
+    /** Todos los NIF leídos por el OCR (también el de la empresa): para repetir la comprobación del cliente. */
+    private var nifsLeidos: List<String> = emptyList()
 
     init {
         procesar()
@@ -137,6 +169,10 @@ class RevisionViewModel(
 
     /** Pasos 1 a 4: imágenes, OCR, extracción de datos y búsqueda del proveedor. */
     private fun procesar() {
+        if (uuidCorregir != null) {
+            procesarCorreccion(uuidCorregir)
+            return
+        }
         if (captura == null) {
             // Puede pasar si Android cerró la app mientras estaba en segundo plano
             _estado.update { it.copy(fase = Fase.ERROR, mensajeError = "Se ha perdido el documento escaneado. Vuelve a escanearlo.") }
@@ -157,6 +193,7 @@ class RevisionViewModel(
                 val datos = withContext(Dispatchers.Default) { ExtractorDatos.extraer(texto) }
 
                 // Regla de negocio: el NIF de tu empresa es el del cliente, nunca el del proveedor
+                nifsLeidos = datos.nifsDetectados
                 val otrosNif = datos.nifsDetectados.filter { it != empresa.nif }
                 val nifProveedor = datos.nif?.takeIf { it != empresa.nif } ?: otrosNif.firstOrNull()
                 _estado.update {
@@ -165,7 +202,7 @@ class RevisionViewModel(
                         textoOcr = texto,
                         formulario = formularioDesde(datos).copy(nif = nifProveedor.orEmpty()),
                         nifsDetectados = otrosNif,
-                        cliente = comprobarCliente(texto, datos.nifsDetectados),
+                        cliente = comprobarCliente(texto, datos.nifsDetectados, datos.fecha),
                         aviso = if (texto.isBlank()) "No se ha encontrado texto. Rellena los datos a mano." else null
                     )
                 }
@@ -173,6 +210,56 @@ class RevisionViewModel(
             } catch (e: Exception) {
                 val motivo = if (e is SecurityException) "el PDF está protegido" else (e.message ?: "error desconocido")
                 _estado.update { it.copy(fase = Fase.ERROR, mensajeError = "No se ha podido leer el documento: $motivo") }
+            }
+        }
+    }
+
+    /**
+     * Modo «corregir»: carga los datos y las páginas ya guardados del
+     * documento (sin repetir el OCR) y marca en rojo lo que hay que corregir.
+     */
+    private fun procesarCorreccion(uuid: String) {
+        viewModelScope.launch {
+            try {
+                val doc = documentos.observarDetalle(uuid).first() ?: error("El documento ya no está en el dispositivo")
+                val guardada = documentos.capturaGuardada(uuid)
+                val paginas = withContext(Dispatchers.IO) {
+                    when {
+                        guardada == null -> emptyList()
+                        guardada.origen == Origen.PDF -> LectorPdf.paginas(contexto, requireNotNull(guardada.pdf))
+                        else -> guardada.paginas.mapNotNull { cargarImagen(contexto, it) }
+                    }
+                }
+                val texto = doc.textoOcr.orEmpty()
+                val leidos = withContext(Dispatchers.Default) { ExtractorDatos.extraer(texto).nifsDetectados }
+                nifsLeidos = leidos
+                val fechaDoc = doc.fechaEmision?.let { f -> runCatching { LocalDate.parse(f.take(10)) }.getOrNull() }
+                _estado.update {
+                    it.copy(
+                        fase = Fase.REVISANDO,
+                        origen = guardada?.origen ?: Origen.ESCANER,
+                        paginas = paginas,
+                        textoOcr = texto,
+                        formulario = Formulario(
+                            tipo = doc.tipo,
+                            nif = doc.proveedorNif.orEmpty(),
+                            nombreProveedor = doc.proveedorNombre.orEmpty(),
+                            numero = doc.numero.orEmpty(),
+                            fecha = doc.fechaEmision?.let { f -> runCatching { LocalDate.parse(f).format(FORMATO_FECHA) }.getOrNull() }.orEmpty(),
+                            base = doc.baseImponible?.let { v -> formatearImporte(v) }.orEmpty(),
+                            iva = doc.cuotaIva?.let { v -> formatearImporte(v) }.orEmpty(),
+                            total = doc.total?.let { v -> formatearImporte(v) }.orEmpty(),
+                            observaciones = doc.observaciones.orEmpty()
+                        ),
+                        nifsDetectados = leidos.filter { n -> n != empresa.nif && n != normalizarNif(doc.proveedorNif.orEmpty()) },
+                        cliente = comprobarCliente(texto, leidos, fechaDoc),
+                        aviso = doc.mensajeSync?.let { m -> "Motivo del rechazo: $m" }
+                    )
+                }
+                validar()   // marca en rojo el campo que hay que corregir
+                buscarProveedor(_estado.value.formulario.nif, inmediato = true)
+            } catch (e: Exception) {
+                _estado.update { it.copy(fase = Fase.ERROR, mensajeError = "No se ha podido abrir el documento: ${e.message ?: "error desconocido"}") }
             }
         }
     }
@@ -189,6 +276,11 @@ class RevisionViewModel(
         val despues = antes.cambio()
         _estado.update { it.copy(formulario = despues, errores = it.errores - camposCambiados(antes, despues)) }
         if (despues.nif != antes.nif) buscarProveedor(despues.nif, inmediato = false)
+        // Otra fecha puede corresponder a otro domicilio fiscal de la empresa: se repite la comprobación
+        val fechaNueva = leerFecha(despues.fecha)
+        if (despues.fecha != antes.fecha && fechaNueva != null && _estado.value.cliente != null) {
+            _estado.update { it.copy(cliente = comprobarCliente(it.textoOcr, nifsLeidos, fechaNueva)) }
+        }
     }
 
     /** Elige otro de los NIF leídos (por ejemplo, si el primero era el del cliente). */
@@ -288,6 +380,17 @@ class RevisionViewModel(
     /** Guarda en el dispositivo (los datos ya están validados). */
     private fun ejecutarGuardado() {
         if (_estado.value.guardando || _estado.value.guardado) return
+        // Corrección de un documento ya guardado: se actualiza y vuelve a «Sin enviar»
+        if (uuidCorregir != null) {
+            _estado.update { it.copy(guardando = true) }
+            viewModelScope.launch {
+                when (val r = documentos.corregirBorrador(uuidCorregir, nuevoDocumento(_estado.value))) {
+                    is Resultado.Ok -> _estado.update { it.copy(guardando = false, guardado = true) }
+                    is Resultado.Error -> _estado.update { it.copy(guardando = false, aviso = r.mensaje) }
+                }
+            }
+            return
+        }
         val capturado = captura ?: run {
             _estado.update { it.copy(aviso = "Se ha perdido el documento escaneado. Vuelve a escanearlo.") }
             return
@@ -355,9 +458,11 @@ class RevisionViewModel(
     /**
      * ¿Es la factura de tu empresa? Busca en el texto leído el NIF de la
      * empresa y su domicilio fiscal (código postal y municipio; la calle no,
-     * porque se escribe de muchas formas y daría falsos avisos).
+     * porque se escribe de muchas formas y daría falsos avisos). El domicilio
+     * es el vigente en la [fecha] de la factura (historial fiscal de la empresa).
      */
-    private fun comprobarCliente(texto: String, nifsLeidos: List<String>): ComprobacionCliente {
+    private fun comprobarCliente(texto: String, nifsLeidos: List<String>, fecha: LocalDate?): ComprobacionCliente {
+        val empresa = this.empresa.vigenteEn(fecha)   // domicilio vigente en la fecha de la factura
         val nifOk = if (empresa.nif.isBlank()) null
         else empresa.nif in nifsLeidos || normalizarNif(texto).contains(empresa.nif)
         val domicilioOk = if (empresa.codigoPostal.isBlank() || empresa.municipio.isBlank()) null

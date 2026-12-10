@@ -48,6 +48,17 @@ class AlmacenFicheros(context: Context) {
         }
     }
 
+    /**
+     * Guarda un fichero descargado del servidor (para verlo después sin
+     * conexión) y devuelve dónde ha quedado.
+     */
+    suspend fun guardarDescarga(uuid: String, pagina: Int, esPdf: Boolean, contenido: java.io.InputStream): File =
+        withContext(Dispatchers.IO) {
+            val destino = File(carpeta(uuid).apply { mkdirs() }, if (esPdf) "servidor.pdf" else "s$pagina.jpg")
+            contenido.use { e -> destino.outputStream().use { s -> e.copyTo(s) } }
+            destino
+        }
+
     /** Borra los ficheros de un documento. */
     suspend fun borrar(uuid: String) = withContext(Dispatchers.IO) { carpeta(uuid).deleteRecursively() }
 

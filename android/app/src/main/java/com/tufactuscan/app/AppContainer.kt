@@ -9,6 +9,8 @@ import android.content.Context
 import com.tufactuscan.app.data.remote.ApiFactory
 import com.tufactuscan.app.data.repositorio.AuthRepository
 import com.tufactuscan.app.data.repositorio.DocumentoRepository
+import com.tufactuscan.app.data.repositorio.EmpresaRepository
+import com.tufactuscan.app.data.repositorio.UsuarioRepository
 import com.tufactuscan.app.data.repositorio.ProveedorRepository
 import com.tufactuscan.app.data.sesion.SesionRepository
 import kotlinx.coroutines.CoroutineScope
@@ -48,4 +50,7 @@ class AppContainer(context: Context) {
     val proveedorRepository = ProveedorRepository(api, baseDatos.proveedores())
     val authRepository = AuthRepository(api, sesiones, documentoRepository)
     val sincronizador = Sincronizador(api, baseDatos, documentoRepository)
+    /** Administración: usuarios y contraseña, y datos de la empresa (necesitan conexión). */
+    val usuarioRepository = UsuarioRepository(api)
+    val empresaRepository = EmpresaRepository(api, sesiones)
 }

@@ -46,6 +46,29 @@ abstract class DocumentoDao {
     @Query("SELECT * FROM documento WHERE facturaId = :facturaId AND eliminado = 0 ORDER BY fechaEmision")
     abstract fun observarAlbaranes(facturaId: Long): Flow<List<DocumentoEntity>>
 
+    /**
+     * Albaranes que se pueden vincular a una factura de [proveedorId]: del
+     * mismo proveedor, sin factura y ya enviados al servidor (tienen id y no
+     * tienen cambios pendientes).
+     */
+    @Query(
+        """
+        SELECT * FROM documento
+         WHERE tipo = 'ALBARAN' AND eliminado = 0 AND facturaId IS NULL
+           AND idServidor IS NOT NULL AND estadoSync = 'SINCRONIZADO' AND proveedorId = :proveedorId
+         ORDER BY fechaEmision, numero
+        """
+    )
+    abstract suspend fun albaranesSinFactura(proveedorId: Long): List<DocumentoEntity>
+
+    /** Anota en la copia local que estos albaranes (ids del servidor) están en la factura. */
+    @Query("UPDATE documento SET facturaId = :facturaId, facturaNumero = :facturaNumero WHERE idServidor IN (:albaranIds)")
+    abstract suspend fun vincularAFactura(albaranIds: List<Long>, facturaId: Long, facturaNumero: String?)
+
+    /** Anota en la copia local que el albarán ya no está en ninguna factura. */
+    @Query("UPDATE documento SET facturaId = NULL, facturaNumero = NULL WHERE idServidor = :albaranId")
+    abstract suspend fun quitarDeFactura(albaranId: Long)
+
     /** Lo necesario para el resumen del listado (todos los documentos activos, sin filtros). */
     @Query("SELECT tipo, estado, total, fechaEmision, facturaId, estadoSync FROM documento WHERE eliminado = 0")
     abstract fun observarParaResumen(): Flow<List<FilaResumen>>
@@ -79,6 +102,10 @@ abstract class DocumentoDao {
         """
     )
     abstract suspend fun ficherosSinSubir(): List<FicheroEntity>
+
+    /** Anota dónde se ha guardado en el dispositivo un fichero descargado del servidor. */
+    @Query("UPDATE fichero SET rutaLocal = :ruta WHERE idServidor = :idServidor")
+    abstract suspend fun actualizarRutaFichero(idServidor: Long, ruta: String)
 
     @Query("UPDATE fichero SET subido = 1, idServidor = :idServidor WHERE idLocal = :idLocal")
     abstract suspend fun marcarFicheroSubido(idLocal: Long, idServidor: Long?)

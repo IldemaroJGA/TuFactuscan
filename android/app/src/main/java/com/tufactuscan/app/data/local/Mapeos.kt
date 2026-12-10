@@ -46,7 +46,7 @@ fun DocumentoCompleto.aDetalle(albaranes: List<DocumentoEntity>): DocumentoDetal
             LineaDto(it.idServidor, it.orden, it.descripcion, it.cantidad, it.precioUnitario, it.ivaPorcentaje, it.importe)
         },
         ficheros = ficheros.sortedBy { it.pagina }.map {
-            FicheroDto(it.idServidor ?: SIN_ID, it.pagina, it.tipoMime, it.tamanoBytes, it.pdf)
+            FicheroDto(it.idServidor ?: SIN_ID, it.pagina, it.tipoMime, it.tamanoBytes, it.pdf, it.rutaLocal)
         },
         albaranes = albaranes.map { it.aResumen() },
         estadoSync = estadoSync, mensajeSync = mensajeSync

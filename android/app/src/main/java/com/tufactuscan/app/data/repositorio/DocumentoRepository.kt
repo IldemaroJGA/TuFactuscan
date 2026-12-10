@@ -18,10 +18,16 @@ import com.tufactuscan.app.data.remote.dto.CambiosResponseDto
 import com.tufactuscan.app.data.remote.dto.DocumentoDetalleDto
 import com.tufactuscan.app.data.remote.dto.DocumentoResumenDto
 import com.tufactuscan.app.data.remote.dto.EstadoRequestDto
+import com.tufactuscan.app.data.remote.dto.VinculacionDto
+import com.tufactuscan.app.data.remote.dto.VincularRequestDto
 import com.tufactuscan.app.data.remote.esSesionCaducada
 import com.tufactuscan.app.data.remote.mensajeDeError
 import com.tufactuscan.app.data.sync.ProgramadorSync
 import com.tufactuscan.app.escaner.Captura
+import com.tufactuscan.app.escaner.Origen
+import com.tufactuscan.app.data.remote.dto.FicheroDto
+import android.net.Uri
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -221,6 +227,37 @@ class DocumentoRepository(
         }
     }
 
+    // ------------------------------------------------------------ vinculación albarán - factura (solo ADMIN)
+
+    /**
+     * Albaranes que se pueden vincular a una factura del proveedor
+     * [proveedorId]: del mismo proveedor, sin factura y ya enviados. Se leen
+     * de la copia local; uno guardado sin conexión aparecerá cuando se envíe.
+     */
+    suspend fun albaranesParaVincular(proveedorId: Long): List<DocumentoResumenDto> =
+        dao.albaranesSinFactura(proveedorId).map { it.aResumen() }
+
+    /**
+     * Vincula albaranes a la factura en el servidor (necesita conexión) y
+     * copia el vínculo en el móvil, así el detalle se actualiza solo.
+     */
+    suspend fun vincularAlbaranes(facturaId: Long, facturaNumero: String?, albaranIds: List<Long>): Resultado<VinculacionDto> = try {
+        val r = api.vincularAlbaranes(facturaId, VincularRequestDto(albaranIds))
+        dao.vincularAFactura(albaranIds, facturaId, facturaNumero)
+        Resultado.Ok(r)
+    } catch (e: Exception) {
+        Resultado.Error(mensajeDeError(e), sesionCaducada = esSesionCaducada(e))
+    }
+
+    /** Quita un albarán de la factura en el servidor (necesita conexión) y en el móvil. */
+    suspend fun desvincularAlbaran(facturaId: Long, albaranId: Long): Resultado<VinculacionDto> = try {
+        val r = api.desvincularAlbaran(facturaId, albaranId)
+        dao.quitarDeFactura(albaranId)
+        Resultado.Ok(r)
+    } catch (e: Exception) {
+        Resultado.Error(mensajeDeError(e), sesionCaducada = esSesionCaducada(e))
+    }
+
     /**
      * Ficheros de un documento que llega del servidor, sin perder los que el
      * móvil aún no ha subido (si no, se borrarían de la tabla y no se enviarían).
@@ -230,6 +267,65 @@ class DocumentoRepository(
         val delServidor = dto.ficherosEntidad(locales)
         val usados = delServidor.map { it.idLocal }.toSet()
         return delServidor + locales.filter { !it.subido && it.idLocal !in usados }
+    }
+
+    // ------------------------------------------------------------ documentos rechazados
+
+    /**
+     * Corrige un documento guardado en el dispositivo (por ejemplo, uno que el
+     * servidor rechazó): actualiza sus datos, conserva sus páginas o su PDF y
+     * lo deja otra vez PENDIENTE de enviar.
+     */
+    suspend fun corregirBorrador(uuid: String, datos: NuevoDocumento): Resultado<String> {
+        val actual = dao.porUuid(uuid) ?: return Resultado.Error("El documento ya no está en el dispositivo")
+        val ahora = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS)
+        dao.guardar(
+            actual.copy(
+                tipo = datos.tipo, numero = datos.numero, fechaEmision = datos.fechaEmision.toString(),
+                baseImponible = datos.baseImponible, cuotaIva = datos.cuotaIva, total = datos.total,
+                proveedorId = datos.proveedorId, proveedorNombre = datos.proveedorNombre, proveedorNif = datos.proveedorNif,
+                observaciones = datos.observaciones,
+                actualizadoEn = ahora.toString(), modificadoEn = System.currentTimeMillis(),
+                estadoSync = EstadoSync.PENDIENTE, mensajeSync = null
+            )
+        )
+        programador.programar()
+        return Resultado.Ok(uuid)
+    }
+
+    /** Descarta un documento que solo está en el dispositivo: lo borra con sus ficheros. */
+    suspend fun descartar(uuid: String) {
+        dao.borrar(uuid)   // sus líneas y ficheros se borran en cascada
+        almacen.borrar(uuid)
+    }
+
+    /**
+     * Las páginas o el PDF guardados de un documento, como si se acabaran de
+     * capturar (para abrirlo en la revisión al corregirlo). null si no tiene.
+     */
+    suspend fun capturaGuardada(uuid: String): Captura? {
+        val ficheros = dao.ficheros(uuid).filter { it.rutaLocal != null && File(it.rutaLocal).exists() }.sortedBy { it.pagina }
+        if (ficheros.isEmpty()) return null
+        val pdf = ficheros.firstOrNull { it.pdf }
+        return if (pdf != null) Captura(Origen.PDF, pdf = Uri.fromFile(File(requireNotNull(pdf.rutaLocal))))
+        else Captura(Origen.ESCANER, paginas = ficheros.map { Uri.fromFile(File(requireNotNull(it.rutaLocal))) })
+    }
+
+    /**
+     * Un fichero del documento en el dispositivo: si ya está guardado se usa
+     * ese; si solo está en el servidor, se descarga una vez y se guarda para
+     * poder verlo después sin conexión.
+     */
+    suspend fun ficheroLocal(uuid: String, fichero: FicheroDto): Resultado<File> {
+        fichero.rutaLocal?.let { ruta -> File(ruta).takeIf { it.exists() }?.let { return Resultado.Ok(it) } }
+        if (fichero.id == SIN_ID) return Resultado.Error("El fichero no está en el dispositivo")
+        return try {
+            val descargado = almacen.guardarDescarga(uuid, fichero.pagina, fichero.pdf, api.descargarFichero(fichero.id).byteStream())
+            dao.actualizarRutaFichero(fichero.id, descargado.absolutePath)
+            Resultado.Ok(descargado)
+        } catch (e: Exception) {
+            Resultado.Error(mensajeDeError(e), sesionCaducada = esSesionCaducada(e))
+        }
     }
 
     // ------------------------------------------------------------ copia local y sesión

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,7 +43,15 @@ class SesionRepository(private val context: Context, ambito: CoroutineScope) {
         val EMPRESA_NIF = stringPreferencesKey("empresaNif")
         val EMPRESA_CP = stringPreferencesKey("empresaCodigoPostal")
         val EMPRESA_MUNICIPIO = stringPreferencesKey("empresaMunicipio")
+        val HISTORIAL_FISCAL = stringPreferencesKey("historialFiscal")   // lista de VersionFiscal en JSON
     }
+
+    private val gson = Gson()
+    private val tipoHistorial = object : TypeToken<List<VersionFiscal>>() {}.type
+
+    /** Historial guardado como JSON -> lista (vacía si no hay o no se puede leer). */
+    private fun leerHistorial(json: String?): List<VersionFiscal> =
+        json?.let { runCatching { gson.fromJson<List<VersionFiscal>>(it, tipoHistorial) }.getOrNull() }.orEmpty()
 
     /** Lee la sesión guardada (sin el token, que se comprueba aparte). */
     private fun leer(prefs: androidx.datastore.preferences.core.Preferences, token: String) = Sesion(
@@ -52,7 +62,8 @@ class SesionRepository(private val context: Context, ambito: CoroutineScope) {
         empresaNombre = prefs[Claves.EMPRESA].orEmpty(),
         empresaNif = prefs[Claves.EMPRESA_NIF].orEmpty(),
         empresaCodigoPostal = prefs[Claves.EMPRESA_CP].orEmpty(),
-        empresaMunicipio = prefs[Claves.EMPRESA_MUNICIPIO].orEmpty()
+        empresaMunicipio = prefs[Claves.EMPRESA_MUNICIPIO].orEmpty(),
+        historialFiscal = leerHistorial(prefs[Claves.HISTORIAL_FISCAL])
     )
 
     /** Sesión actual; null si no hay ninguna. Se lee del disco al arrancar la app. */
@@ -90,6 +101,29 @@ class SesionRepository(private val context: Context, ambito: CoroutineScope) {
             prefs[Claves.EMPRESA_NIF] = nueva.empresaNif
             prefs[Claves.EMPRESA_CP] = nueva.empresaCodigoPostal
             prefs[Claves.EMPRESA_MUNICIPIO] = nueva.empresaMunicipio
+            prefs[Claves.HISTORIAL_FISCAL] = gson.toJson(nueva.historialFiscal)
+        }
+    }
+
+    /**
+     * Actualiza los datos de la empresa de la sesión abierta (tras un cambio
+     * de datos fiscales o al descargar el historial) sin tocar el token.
+     */
+    suspend fun actualizarEmpresa(nombre: String, codigoPostal: String, municipio: String, historial: List<VersionFiscal>) {
+        context.almacenSesion.edit { prefs ->
+            if (prefs[Claves.TOKEN] == null) return@edit   // la sesión se ha cerrado mientras tanto
+            prefs[Claves.EMPRESA] = nombre
+            prefs[Claves.EMPRESA_CP] = codigoPostal
+            prefs[Claves.EMPRESA_MUNICIPIO] = municipio
+            prefs[Claves.HISTORIAL_FISCAL] = gson.toJson(historial)
+        }
+    }
+
+    /** Actualiza solo el historial fiscal de la sesión abierta. */
+    suspend fun actualizarHistorial(historial: List<VersionFiscal>) {
+        context.almacenSesion.edit { prefs ->
+            if (prefs[Claves.TOKEN] == null) return@edit
+            prefs[Claves.HISTORIAL_FISCAL] = gson.toJson(historial)
         }
     }
 

@@ -4,6 +4,16 @@ import com.tufactuscan.app.data.local.Municipios
 import com.tufactuscan.app.ui.registro.RegistroScreen
 import com.tufactuscan.app.ui.registro.RegistroViewModel
 import com.tufactuscan.app.ui.revision.DatosCliente
+import com.tufactuscan.app.ui.admin.CambiarPasswordScreen
+import com.tufactuscan.app.ui.admin.CambiarPasswordViewModel
+import com.tufactuscan.app.ui.admin.CambioFiscalViewModel
+import com.tufactuscan.app.ui.admin.EmpresaScreen
+import com.tufactuscan.app.ui.admin.EmpresaViewModel
+import com.tufactuscan.app.ui.admin.PantallaAdmin
+import com.tufactuscan.app.ui.admin.ProveedoresScreen
+import com.tufactuscan.app.ui.admin.ProveedoresViewModel
+import com.tufactuscan.app.ui.admin.UsuariosScreen
+import com.tufactuscan.app.ui.admin.UsuariosViewModel
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -43,7 +53,9 @@ import java.util.UUID
  * Uso: observa el estado de la sesión y muestra la pantalla que toca:
  * - Cargando: un indicador mientras se lee la sesión guardada.
  * - Sin sesión: el login.
- * - Con sesión: el listado de documentos.
+ * - Con sesión: el listado de documentos y, desde el menú del usuario, las
+ *   pantallas de administración (usuarios, datos de la empresa, proveedores
+ *   y cambiar contraseña).
  * Al iniciar o cerrar sesión (o si el token caduca) la pantalla cambia sola.
  */
 class MainActivity : ComponentActivity() {
@@ -97,6 +109,8 @@ private fun AppTuFactuScan(contenedor: AppContainer) {
             // sobrevive al giro de pantalla; la captura solo hace falta para crear su ViewModel.
             var revisionId by rememberSaveable { mutableStateOf<String?>(null) }
             var capturaNueva by remember { mutableStateOf<Captura?>(null) }
+            // uuid del documento rechazado que se está corrigiendo (null = escaneo nuevo)
+            var uuidCorregir by rememberSaveable { mutableStateOf<String?>(null) }
 
             val idRevision = revisionId
             if (idRevision != null) {
@@ -104,12 +118,15 @@ private fun AppTuFactuScan(contenedor: AppContainer) {
                     RevisionViewModel(
                         capturaNueva, contenedor.contexto, contenedor.proveedorRepository,
                         contenedor.documentoRepository, contenedor.authRepository, e.sesion.nombre,
-                        DatosCliente(e.sesion.empresaNif, e.sesion.empresaCodigoPostal, e.sesion.empresaMunicipio)
+                        DatosCliente(e.sesion.empresaNif, e.sesion.empresaCodigoPostal, e.sesion.empresaMunicipio, e.sesion.historialFiscal),
+                        uuidCorregir
                     )
                 }
+                val corregia = uuidCorregir != null
                 val cerrarRevision = {
                     vmRevision.liberar()
                     capturaNueva = null
+                    uuidCorregir = null
                     revisionId = null
                 }
                 RevisionScreen(
@@ -117,7 +134,10 @@ private fun AppTuFactuScan(contenedor: AppContainer) {
                     onCerrar = cerrarRevision,
                     onGuardado = {
                         cerrarRevision()
-                        vm.mostrarAviso("Documento guardado en el dispositivo. Pendiente de enviar al servidor.")
+                        vm.mostrarAviso(
+                            if (corregia) "Documento corregido. Se volverá a enviar al servidor."
+                            else "Documento guardado en el dispositivo. Pendiente de enviar al servidor."
+                        )
                     }
                 )
             } else DocumentosScreen(
@@ -126,21 +146,76 @@ private fun AppTuFactuScan(contenedor: AppContainer) {
                 onCaptura = { captura ->
                     capturaNueva = captura
                     revisionId = UUID.randomUUID().toString()
+                },
+                administracion = { pantalla, onVolver ->
+                    PantallaAdministracion(contenedor, pantalla, e.sesion.email, e.sesion.esAdmin, e.sesion.empresaNif, onVolver)
                 }
             ) { doc, onVolver, modifier ->
                 // Un ViewModel por documento (y por usuario), identificado por su uuid porque
                 // un documento guardado sin conexión aún no tiene id del servidor.
                 val vmDetalle = viewModel(key = "detalle-${e.sesion.email}-${doc.uuid}") {
-                    DetalleViewModel(doc.uuid, contenedor.documentoRepository, contenedor.authRepository)
+                    DetalleViewModel(doc.uuid, contenedor.documentoRepository, contenedor.authRepository, contenedor.contexto)
                 }
                 DetalleScreen(
                     viewModel = vmDetalle,
                     esAdmin = e.sesion.esAdmin,
                     onVolver = onVolver,
                     onEstadoCambiado = {},   // el listado se actualiza solo desde la copia local
+                    onCorregir = { uuid ->
+                        uuidCorregir = uuid
+                        revisionId = UUID.randomUUID().toString()
+                    },
+                    onDescartado = {
+                        vm.seleccionar(null)
+                        vm.mostrarAviso("Documento descartado")
+                    },
                     modifier = modifier
                 )
             }
+        }
+    }
+}
+
+/**
+ * Pantallas de administración (se abren desde el menú del círculo del usuario).
+ * Crea el ViewModel de cada una; la clave incluye el usuario para que, si entra
+ * otro, nunca vea por un instante los datos del anterior.
+ */
+@Composable
+private fun PantallaAdministracion(
+    contenedor: AppContainer,
+    pantalla: PantallaAdmin,
+    email: String,
+    esAdmin: Boolean,
+    nifEmpresa: String,
+    onVolver: () -> Unit
+) {
+    when (pantalla) {
+        PantallaAdmin.USUARIOS -> {
+            val vm = viewModel(key = "usuarios-$email") {
+                UsuariosViewModel(contenedor.usuarioRepository, contenedor.authRepository, email)
+            }
+            UsuariosScreen(vm, onVolver)
+        }
+        PantallaAdmin.EMPRESA -> {
+            val vm = viewModel(key = "empresa-$email") { EmpresaViewModel(contenedor.empresaRepository, contenedor.authRepository) }
+            EmpresaScreen(
+                viewModel = vm,
+                crearCambioFiscal = { empresa ->
+                    CambioFiscalViewModel(contenedor.empresaRepository, contenedor.authRepository, Municipios(contenedor.contexto), empresa)
+                },
+                onVolver = onVolver
+            )
+        }
+        PantallaAdmin.PROVEEDORES -> {
+            val vm = viewModel(key = "proveedores-$email") {
+                ProveedoresViewModel(contenedor.proveedorRepository, contenedor.authRepository, esAdmin, nifEmpresa)
+            }
+            ProveedoresScreen(vm, onVolver)
+        }
+        PantallaAdmin.PASSWORD -> {
+            val vm = viewModel(key = "password-$email") { CambiarPasswordViewModel(contenedor.usuarioRepository, contenedor.authRepository) }
+            CambiarPasswordScreen(vm, onVolver)
         }
     }
 }

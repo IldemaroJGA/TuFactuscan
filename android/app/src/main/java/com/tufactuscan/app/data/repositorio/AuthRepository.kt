@@ -8,6 +8,8 @@ import com.tufactuscan.app.data.remote.errorDeApi
 import com.tufactuscan.app.data.remote.mensajeDeError
 import com.tufactuscan.app.data.sesion.Sesion
 import com.tufactuscan.app.data.sesion.SesionRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.HttpException
 
 /**
@@ -75,7 +77,20 @@ class AuthRepository(
         )
         documentos.prepararCopiaPara(sesion.email)
         sesiones.guardar(sesion)
+        descargarHistorialFiscal(sesion.token)
         return sesion
+    }
+
+    /**
+     * Descarga el historial fiscal de la empresa y lo guarda en la sesión, para
+     * comprobar cada factura con el domicilio vigente en su fecha (también sin
+     * conexión). Si falla, no pasa nada: se usan los datos vigentes de la sesión.
+     */
+    private suspend fun descargarHistorialFiscal(token: String) {
+        // El interceptor lee el token de la sesión guardada: se espera a que esté disponible
+        withTimeoutOrNull(5_000) { sesiones.sesion.first { it?.token == token } } ?: return
+        runCatching { api.historialFiscal() }
+            .onSuccess { lista -> sesiones.actualizarHistorial(lista.map { it.aVersionFiscal() }) }
     }
 
     /** Número de documentos guardados en el móvil que aún no se han enviado (para avisar antes de salir). */

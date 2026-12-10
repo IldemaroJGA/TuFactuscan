@@ -92,8 +92,27 @@ data class FicheroDto(
     val pagina: Int,
     val tipoMime: String?,
     val tamanoBytes: Long,
-    val pdf: Boolean
+    val pdf: Boolean,
+    // Solo en la copia local: dónde está guardado en el dispositivo (null si solo está en el servidor)
+    val rutaLocal: String? = null
 )
 
 /** Cuerpo de PATCH /api/documentos/{id}/estado. Ejemplo: EstadoRequestDto("PAGADO"). */
 data class EstadoRequestDto(val estado: String)
+
+/** Cuerpo de PUT /api/documentos/{facturaId}/albaranes: ids del servidor de los albaranes que se añaden. */
+data class VincularRequestDto(val albaranIds: List<Long>)
+
+/**
+ * Respuesta de vincular o quitar albaranes (VinculacionResponse en el backend).
+ * [cuadra] indica si la suma de los albaranes coincide con el total de la factura;
+ * [diferencia] es suma - total (positiva si los albaranes suman más).
+ */
+data class VinculacionDto(
+    val facturaId: Long,
+    val totalFactura: BigDecimal?,
+    val sumaAlbaranes: BigDecimal?,
+    val diferencia: BigDecimal?,
+    val cuadra: Boolean,
+    val albaranes: List<DocumentoResumenDto>?
+)

@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tufactuscan.app.escaner.Origen
+import com.tufactuscan.app.ui.comun.CampoFecha
 import com.tufactuscan.app.ui.comun.DisenoAdaptable
 import com.tufactuscan.app.ui.theme.PagadoTexto
 import com.tufactuscan.app.ui.theme.PendienteTexto
@@ -137,6 +138,7 @@ fun RevisionScreen(viewModel: RevisionViewModel, onCerrar: () -> Unit, onGuardad
         Column(Modifier.padding(relleno).fillMaxSize()) {
             BarraRevision(
                 origen = estado.origen,
+                corrigiendo = estado.corrigiendo,
                 guardarActivo = estado.fase == Fase.REVISANDO && !estado.guardando && !estado.guardado,
                 onSalir = pedirSalir,
                 onGuardar = viewModel::guardar
@@ -194,7 +196,7 @@ fun RevisionScreen(viewModel: RevisionViewModel, onCerrar: () -> Unit, onGuardad
 
 /** Barra superior: cerrar, título y botón Guardar. */
 @Composable
-private fun BarraRevision(origen: Origen, guardarActivo: Boolean, onSalir: () -> Unit, onGuardar: () -> Unit) {
+private fun BarraRevision(origen: Origen, corrigiendo: Boolean, guardarActivo: Boolean, onSalir: () -> Unit, onGuardar: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -202,9 +204,13 @@ private fun BarraRevision(origen: Origen, guardarActivo: Boolean, onSalir: () ->
     ) {
         IconButton(onClick = onSalir) { Icon(Icons.Filled.Close, contentDescription = "Salir sin guardar") }
         Column(Modifier.weight(1f)) {
-            Text("Revisar documento", style = MaterialTheme.typography.titleMedium)
+            Text(if (corrigiendo) "Corregir documento" else "Revisar documento", style = MaterialTheme.typography.titleMedium)
             Text(
-                if (origen == Origen.PDF) "PDF subido · comprueba los datos leídos" else "Escaneado · comprueba los datos leídos",
+                when {
+                    corrigiendo -> "Corrige lo marcado en rojo · al guardar se volverá a enviar"
+                    origen == Origen.PDF -> "PDF subido · comprueba los datos leídos"
+                    else -> "Escaneado · comprueba los datos leídos"
+                },
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -319,7 +325,9 @@ private fun FormularioRevision(estado: RevisionUiState, viewModel: RevisionViewM
         Text("Datos del documento", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CampoTexto("Número", f.numero, { v -> viewModel.editar { copy(numero = v) } }, e[Campo.NUMERO], Modifier.weight(1f))
-            CampoTexto("Fecha (dd/mm/aaaa)", f.fecha, { v -> viewModel.editar { copy(fecha = v) } }, e[Campo.FECHA], Modifier.weight(1f))
+            // Con calendario; una factura no puede tener fecha futura
+            CampoFecha("Fecha (dd/mm/aaaa)", f.fecha, { v -> viewModel.editar { copy(fecha = v) } }, e[Campo.FECHA],
+                Modifier.weight(1f), maxima = java.time.LocalDate.now())
         }
     }
 

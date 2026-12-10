@@ -69,25 +69,18 @@ import com.tufactuscan.app.ui.theme.PendienteFondo
 import com.tufactuscan.app.ui.theme.PendienteTexto
 import com.tufactuscan.app.util.Formato
 import kotlinx.coroutines.launch
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import com.tufactuscan.app.data.repositorio.ResumenDocumentos
 import com.tufactuscan.app.ui.comun.ANCHO_TABLET
-import com.tufactuscan.app.ui.theme.Tinta
-import kotlinx.coroutines.delay
+import com.tufactuscan.app.ui.comun.NavegacionDeslizante
+import com.tufactuscan.app.ui.admin.PantallaAdmin
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /**
  * Pantalla principal: listado de facturas y albaranes de la empresa.
@@ -105,12 +98,19 @@ import kotlinx.coroutines.delay
  * cuántos documentos faltan por enviar y, si la última descarga falló, un
  * aviso de que se están viendo los datos guardados. El botón de refrescar
  * vuelve a descargar los cambios del servidor.
+ *
+ * Administración: al tocar el círculo del usuario se abre un menú con
+ * Usuarios y Datos de la empresa (solo administrador), Proveedores y Cambiar
+ * contraseña. La pantalla elegida entra deslizándose por encima de los
+ * documentos; [administracion] la dibuja (la aporta MainActivity, que crea
+ * sus ViewModels) y recibe la acción de volver.
  */
 @Composable
 fun DocumentosScreen(
     viewModel: DocumentosViewModel,
     sesion: Sesion,
     onCaptura: (Captura) -> Unit,
+    administracion: @Composable (pantalla: PantallaAdmin, onVolver: () -> Unit) -> Unit,
     detalle: @Composable (doc: DocumentoResumenDto, onVolver: (() -> Unit)?, modifier: Modifier) -> Unit
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -118,6 +118,8 @@ fun DocumentosScreen(
     val ambito = rememberCoroutineScope()
     val escanear = rememberEscaner(onCaptura = onCaptura, onError = { mensaje -> ambito.launch { avisos.showSnackbar(mensaje) } })
     val subirPdf = rememberSelectorPdf(onCaptura)
+    // Pantalla de administración abierta (null = documentos); sobrevive al giro de pantalla
+    var pantallaAdmin by rememberSaveable { mutableStateOf<PantallaAdmin?>(null) }
 
     // Mensajes temporales del ViewModel (p. ej. «Documento guardado»)
     LaunchedEffect(estado.aviso) {
@@ -146,7 +148,31 @@ fun DocumentosScreen(
         containerColor = MaterialTheme.colorScheme.background
     ) { relleno ->
         Column(Modifier.padding(relleno).fillMaxSize()) {
-            BarraSuperior(sesion, onCerrarSesion = viewModel::cerrarSesion)
+            BarraSuperior(sesion, onCerrarSesion = viewModel::cerrarSesion, onAbrir = { pantallaAdmin = it })
+            // El botón «atrás» del sistema cierra la pantalla de administración (las fichas
+            // de dentro, compuestas después, tienen prioridad mientras están abiertas)
+            BackHandler(enabled = pantallaAdmin != null) { pantallaAdmin = null }
+            NavegacionDeslizante(
+                seleccionado = pantallaAdmin,
+                clave = { it },
+                onVolver = { pantallaAdmin = null },
+                detalle = { p -> administracion(p, { pantallaAdmin = null }) },
+                lista = { ContenidoDocumentos(estado, viewModel, pantallaAdmin == null, escanear, subirPdf, detalle) }
+            )
+        }
+    }
+}
+
+/** Lista y detalle de los documentos (lo que hay bajo la barra superior). */
+@Composable
+private fun ContenidoDocumentos(
+    estado: DocumentosUiState,
+    viewModel: DocumentosViewModel,
+    visible: Boolean,
+    escanear: () -> Unit,
+    subirPdf: () -> Unit,
+    detalle: @Composable (doc: DocumentoResumenDto, onVolver: (() -> Unit)?, modifier: Modifier) -> Unit
+) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 // Dos columnas solo en tablet horizontal; en tablet vertical y en móvil, lista y detalle se deslizan
                 val dosColumnas = maxWidth >= ANCHO_TABLET && maxWidth > maxHeight
@@ -171,131 +197,27 @@ fun DocumentosScreen(
                     }
                 } else {
                     // El botón «atrás» del sistema cierra el detalle en lugar de salir de la app
-                    BackHandler(enabled = seleccionado != null) { viewModel.seleccionar(null) }
+                    BackHandler(enabled = seleccionado != null && visible) { viewModel.seleccionar(null) }
                     NavegacionDeslizante(
                         seleccionado = seleccionado,
+                        clave = { it.uuid },
                         onVolver = { viewModel.seleccionar(null) },
                         lista = { panelLista(Modifier.fillMaxSize()) },
                         detalle = { doc -> detalle(doc, { viewModel.seleccionar(null) }, Modifier.fillMaxSize()) }
                     )
                 }
             }
-        }
-    }
 }
-
-/** Duración y curva de la transición lateral entre la lista y el detalle (como en la maqueta). */
-private val CURVA_DESLIZAR = CubicBezierEasing(0.22f, 0.9f, 0.25f, 1f)
-private const val MS_DESLIZAR = 450
 
 /**
- * Navegación con deslizamiento lateral entre la lista y el detalle (tablet
- * vertical y móvil).
- *
- * Uso: al elegir un documento, el detalle entra por encima desde la derecha
- * mientras la lista se desplaza un poco a la izquierda y se oscurece; al
- * volver, el detalle sale hacia la derecha. También se puede volver
- * arrastrando el detalle hacia la derecha con el dedo: la página sigue al
- * dedo y, si se suelta pasada un tercio, vuelve a la lista. Un aviso
- * temporal lo explica al abrir el detalle.
+ * Barra superior estilo Microsoft 365: logo, empresa, usuario y salir.
+ * Escanear está abajo, en el panel de documentos. Al tocar el círculo del
+ * usuario se abre su menú con las pantallas de administración que le
+ * corresponden según su rol (las de solo administrador no las ve un empleado).
  */
 @Composable
-private fun NavegacionDeslizante(
-    seleccionado: DocumentoResumenDto?,
-    onVolver: () -> Unit,
-    lista: @Composable () -> Unit,
-    detalle: @Composable (DocumentoResumenDto) -> Unit
-) {
-    // 0 = detalle a la vista; 1 = detalle fuera, a la derecha
-    val progreso = remember { Animatable(if (seleccionado != null) 0f else 1f) }
-    // Documento que se dibuja; se conserva mientras sale para que la animación se vea completa
-    var mostrado by remember { mutableStateOf(seleccionado) }
-    var verAviso by remember { mutableStateOf(false) }
-    val ambito = rememberCoroutineScope()
-    val animacion = tween<Float>(MS_DESLIZAR, easing = CURVA_DESLIZAR)
-
-    LaunchedEffect(seleccionado?.uuid) {
-        if (seleccionado != null) {
-            mostrado = seleccionado
-            progreso.animateTo(0f, animacion)
-        } else {
-            verAviso = false
-            progreso.animateTo(1f, animacion)
-            mostrado = null
-        }
-    }
-    // Si el documento abierto cambia (p. ej. tras sincronizar), se muestran sus datos nuevos
-    LaunchedEffect(seleccionado) { if (seleccionado != null) mostrado = seleccionado }
-
-    // Aviso informativo: aparece al terminar de entrar el detalle y se va a los 3 segundos
-    LaunchedEffect(seleccionado?.uuid) {
-        verAviso = false
-        if (seleccionado != null) {
-            delay(MS_DESLIZAR + 50L)
-            verAviso = true
-            delay(3000)
-            verAviso = false
-        }
-    }
-
-    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-        val ancho = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-
-        Box(Modifier.fillMaxSize().graphicsLayer { translationX = -(1f - progreso.value) * ancho * 0.3f }) { lista() }
-
-        val doc = mostrado
-        if (doc != null) {
-            // Velo que oscurece la lista mientras el detalle está encima
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = (1f - progreso.value) * 0.25f)))
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        translationX = progreso.value * ancho * 1.05f
-                        shadowElevation = 16.dp.toPx()
-                    }
-                    .background(MaterialTheme.colorScheme.background)
-                    .pointerInput(doc.uuid) {
-                        detectHorizontalDragGestures(
-                            onDragEnd = {
-                                ambito.launch {
-                                    if (progreso.value > 0.35f) {
-                                        progreso.animateTo(1f, animacion)
-                                        onVolver()
-                                    } else progreso.animateTo(0f, animacion)
-                                }
-                            },
-                            onDragCancel = { ambito.launch { progreso.animateTo(0f, animacion) } }
-                        ) { cambio, desplazamiento ->
-                            cambio.consume()
-                            verAviso = false
-                            ambito.launch { progreso.snapTo((progreso.value + desplazamiento / ancho).coerceIn(0f, 1f)) }
-                        }
-                    }
-            ) { detalle(doc) }
-
-            AnimatedVisibility(
-                visible = verAviso,
-                enter = fadeIn(tween(400)) + slideInVertically(tween(400)) { it / 2 },
-                exit = fadeOut(tween(400)),
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp)
-            ) {
-                Row(
-                    Modifier.background(Tinta.copy(alpha = 0.92f), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Text("Arrastra hacia la derecha para volver", color = Color.White, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-    }
-}
-
-/** Barra superior estilo Microsoft 365: logo, empresa, usuario y salir. Escanear está abajo, en el panel de documentos. */
-@Composable
-private fun BarraSuperior(sesion: Sesion, onCerrarSesion: () -> Unit) {
+private fun BarraSuperior(sesion: Sesion, onCerrarSesion: () -> Unit, onAbrir: (PantallaAdmin) -> Unit) {
+    var menuAbierto by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -312,12 +234,35 @@ private fun BarraSuperior(sesion: Sesion, onCerrarSesion: () -> Unit) {
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        // Iniciales del usuario en un círculo
-        Box(
-            Modifier.size(36.dp).background(MaterialTheme.colorScheme.onBackground, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(iniciales(sesion.nombre), color = Color.White, style = MaterialTheme.typography.labelMedium)
+        // Iniciales del usuario en un círculo; al tocarlo se abre su menú
+        Box {
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .background(MaterialTheme.colorScheme.onBackground, CircleShape)
+                    .clickable { menuAbierto = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(iniciales(sesion.nombre), color = Color.White, style = MaterialTheme.typography.labelMedium)
+            }
+            DropdownMenu(expanded = menuAbierto, onDismissRequest = { menuAbierto = false }) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(sesion.nombre, style = MaterialTheme.typography.titleMedium)
+                    Text(if (sesion.esAdmin) "Administrador" else "Empleado",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                PantallaAdmin.entries.filter { sesion.esAdmin || !it.soloAdmin }.forEach { pantalla ->
+                    DropdownMenuItem(
+                        text = { Text(pantalla.titulo) },
+                        leadingIcon = { Icon(iconoDe(pantalla), contentDescription = null) },
+                        onClick = {
+                            menuAbierto = false
+                            onAbrir(pantalla)
+                        }
+                    )
+                }
+            }
         }
         // Cerrar sesión: icono estándar de "salir" (ocupa menos que el texto y no se corta en móvil).
         // contentDescription lo lee TalkBack para usuarios con lector de pantalla.
@@ -547,3 +492,11 @@ private fun Centrado(contenido: @Composable () -> Unit) {
 /** "Ildemaro Gotera" -> "IG". */
 private fun iniciales(nombre: String): String =
     nombre.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
+
+/** Icono de cada opción del menú del usuario. */
+private fun iconoDe(pantalla: PantallaAdmin) = when (pantalla) {
+    PantallaAdmin.USUARIOS -> Icons.Filled.Person
+    PantallaAdmin.EMPRESA -> Icons.Filled.Home
+    PantallaAdmin.PROVEEDORES -> Icons.AutoMirrored.Filled.List
+    PantallaAdmin.PASSWORD -> Icons.Filled.Lock
+}
