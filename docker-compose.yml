@@ -42,9 +42,10 @@ services:
       DB_URL: jdbc:mysql://mysql:3306/tufactuscan?serverTimezone=Europe/Madrid&characterEncoding=UTF-8
       DB_USER: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_2026}
-      # Obligatoria (fichero .env, ver .env.example). Si falta o tiene menos de 32
-      # caracteres, el backend no arranca y lo indica en su registro.
-      JWT_SECRETO: ${JWT_SECRETO:-}
+      # Clave para firmar los tokens. Si no hay fichero .env se usa una clave de
+      # demostración, para que el proyecto arranque sin configurar nada.
+      # En un servidor real hay que definirla en .env (ver .env.example).
+      JWT_SECRETO: ${JWT_SECRETO:-demo-tufactuscan-clave-solo-para-pruebas-locales-2026}
       DATOS_INICIALES: ${DATOS_INICIALES:-true}
       SWAGGER_ACTIVO: ${SWAGGER_ACTIVO:-true}
       TZ: Europe/Madrid

@@ -20,10 +20,10 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Dirección del backend.
-        // Se usa localhost junto con "adb reverse tcp:8080 tcp:8080", que redirige el puerto 8080
-        // del emulador o de la tablet (conectada por USB) al 8080 del ordenador.
-        // Alternativa sin adb: la IP del ordenador en la red local (p. ej. "http://192.168.1.50:8080/").
-        buildConfigField("String", "API_URL", "\"http://localhost:8080/\"")
+        // 10.0.2.2 es la dirección con la que el emulador de Android llega al ordenador
+        // donde se ejecuta, así la app encuentra el servidor sin configurar nada.
+        // Para una tablet física: la IP del ordenador en la red local (p. ej. "http://192.168.1.50:8080/").
+        buildConfigField("String", "API_URL", "\"http://10.0.2.2:8080/\"")
     }
 
     buildTypes {

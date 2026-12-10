@@ -26,3 +26,8 @@ captures/
 .env
 uploads/
 logs/
+
+# Entregables generados (APK y su ZIP)
+TuFactuScan-1.0.apk
+TuFactuScan_APK.zip
+~$*
